@@ -1,0 +1,4 @@
+gnews>=0.8.6
+googlenewsdecoder>=0.2.2
+newspaper4k[nlp]>=0.9.6.1
+requests>=2.34.2
