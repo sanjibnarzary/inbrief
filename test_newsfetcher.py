@@ -54,9 +54,13 @@ class NewsFetcherTests(unittest.TestCase):
     def test_migrates_existing_database_without_removing_images(self):
         with tempfile.TemporaryDirectory() as directory:
             path = os.path.join(directory, "news.db")
-            with sqlite3.connect(path) as old:
+            old = sqlite3.connect(path)
+            try:
                 old.execute("CREATE TABLE articles (id INTEGER PRIMARY KEY, source_url TEXT UNIQUE, title TEXT, body TEXT, image BLOB, image_content_type TEXT)")
                 old.execute("INSERT INTO articles (source_url, title, body, image) VALUES (?, ?, ?, ?)", ("https://example.com", "Title", "Body", b"old image"))
+                old.commit()
+            finally:
+                old.close()
             connection = newsfetcher.open_database(path)
             try:
                 self.assertEqual(connection.execute("SELECT image, image_url FROM articles").fetchone(), (b"old image", None))
@@ -96,6 +100,36 @@ class NewsFetcherTests(unittest.TestCase):
 
         self.assertEqual(title, "Title")
         self.assertEqual(len(body.split()), 60)
+
+    @patch("newsfetcher.requests.post")
+    def test_rewrite_retries_body_over_maximum_words(self, post):
+        too_long = Mock()
+        too_long.json.return_value = {
+            "choices": [{"message": {"content": json.dumps({
+                "title": "Title",
+                "body": " ".join(["word"] * 71),
+            })}}]
+        }
+        valid = Mock()
+        valid.json.return_value = {
+            "choices": [{"message": {"content": json.dumps({
+                "title": "Title",
+                "body": " ".join(["word"] * 70),
+            })}}]
+        }
+        post.side_effect = [too_long, valid]
+
+        _, body = newsfetcher.rewrite_article(
+            "Article",
+            "http://localhost/v1",
+            "model",
+            None,
+            max_words=70,
+        )
+
+        self.assertEqual(len(body.split()), 70)
+        self.assertEqual(post.call_count, 1)
+        self.assertEqual(len(body.split()), 70)
 
     @patch("newsfetcher.gnewsdecoder", return_value={"success": False})
     def test_invalid_google_url_is_rejected(self, decode):

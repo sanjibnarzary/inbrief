@@ -2,6 +2,8 @@
 
 Fetch recent Google News stories, resolve and print their original publisher URLs, extract the publisher's title and article, and save an LLM-generated title and rewrite of at least 60 words to SQLite. The article's lead-image URL is stored when available. Articles are deduplicated by their decoded source URL.
 
+The RSS fetcher reads `rssfeeds.txt` and preserves each article's feed URL, publisher name, original title, original link, and image link. Its AI-rewritten body is constrained to 60-70 words.
+
 ## Setup
 
 ```sh
@@ -17,10 +19,16 @@ By default, the script uses `http://local.seekgpt.org/v1` with model `gemma4-lit
 ```sh
 python newsfetcher.py --country IN --language en --period 3h --topic TECHNOLOGY --topic BUSINESS
 python newsfetcher.py --country US --query "artificial intelligence" --max-results 5
+python rssnewsfetcher.py --feeds-file rssfeeds.txt --max-results 10
+python webapp.py
 ```
 
 Use `--topic` and `--query` multiple times, including together. With neither, the default is top news. Other categories are WORLD, NATION, BUSINESS, TECHNOLOGY, ENTERTAINMENT, SPORTS, SCIENCE, and HEALTH. Use `--database` to change the default `news.db` path and `--help` for all options.
 
-The `articles` table contains `source_url`, `title`, `body`, and nullable `image_url`. Existing databases are updated automatically; previous image BLOBs remain in their original columns, and their image URLs cannot be recovered from those BLOBs. The model should return only the title and body as JSON, with at least 60 whitespace-separated words in the body. Responses missing the required fields, containing extra fields, or falling below the minimum length are retried up to three times and then skipped. Missing images do not prevent storage. Fetching and extraction can fail for paywalled or inaccessible articles, which are skipped. Article text is sent to the configured model provider; use it in accordance with publisher rights and provider terms.
+The `articles` table contains `source_url`, `feed_url`, `publisher_name`, `original_title`, `title`, `body`, and nullable `image_url`. Existing databases are updated automatically; previous image BLOBs remain in their original columns, and their image URLs cannot be recovered from those BLOBs. The model should return only the title and body as JSON, with at least 60 whitespace-separated words in the body; the RSS fetcher enforces an upper limit of 70 words. Invalid responses are retried up to three times and then skipped. Missing images do not prevent storage. Fetching and extraction can fail for paywalled or inaccessible articles, which are skipped. Article text is sent to the configured model provider; use it in accordance with publisher rights and provider terms.
 
-Run the local tests with `python -m unittest -v test_newsfetcher`.
+Run the local tests with `python -m unittest -v test_newsfetcher test_rssnewsfetcher test_webapp`.
+
+## Story view
+
+Run `python webapp.py` after fetching stories, then open `http://127.0.0.1:8000`. The homepage displays each news image and title in a responsive archive grouped by year, month, and day, with the newest content first. Clicking a card opens its direct `/news/title-slug` story. Story pages support vertical scrolling, touch swiping, wheel scrolling, navigation buttons, and the arrow/Page Up/Page Down keys. Every direct article URL server-renders its title, description, canonical URL, image, Open Graph tags, and Twitter card tags for link previews. Use `--database`, `--host`, and `--port` when needed.

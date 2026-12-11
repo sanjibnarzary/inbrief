@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+	<meta name="theme-color" content="#09090b">
+	<title>Inbrief — News in stories</title>
+	<meta name="description" content="Read the latest news in concise stories, with original publisher sources.">
+	<meta property="og:type" content="website">
+	<meta property="og:title" content="Inbrief — Latest news">
+	<meta property="og:description" content="Read the latest news in concise stories, with original publisher sources.">
+	<link rel="stylesheet" href="/assets/styles.css">
+</head>
+<body>
+	<header class="app-header">
+		<a class="brand" href="/" aria-label="Inbrief home">
+			<span class="brand-mark">in</span>
+			<span>inbrief</span>
+		</a>
+		<div class="story-counter" id="story-counter" aria-live="polite">Loading news…</div>
+	</header>
+
+	<main class="home-feed" id="home-feed" aria-label="Latest news">
+		<section class="home-heading">
+			<p class="eyebrow">The news, in brief</p>
+			<h1>Today’s stories,<br>without the noise.</h1>
+		</section>
+		<section class="news-archive" id="news-grid"></section>
+	</main>
+
+	<main class="stories" id="stories" aria-label="Latest news stories">
+		<section class="loading-state" id="loading-state">
+			<div class="spinner" aria-hidden="true"></div>
+			<p>Loading today’s briefings</p>
+		</section>
+	</main>
+
+	<nav class="story-controls" aria-label="Story navigation">
+		<button id="previous-story" type="button" aria-label="Previous story">
+			<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg>
+		</button>
+		<button id="next-story" type="button" aria-label="Next story">
+			<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+		</button>
+	</nav>
+
+	<div class="keyboard-hint" aria-hidden="true">
+		<span>↑</span><span>↓</span> Scroll or use arrow keys
+	</div>
+
+	<template id="story-template">
+		<article class="story">
+			<div class="story-media">
+				<div class="image-placeholder" aria-hidden="true"></div>
+				<img class="story-image" alt="">
+				<div class="media-shade"></div>
+				<div class="story-meta">
+					<span class="publisher"></span>
+					<span class="story-date"></span>
+				</div>
+			</div>
+			<a class="story-brand brand" href="/" aria-label="Inbrief home">
+				<span class="brand-mark">in</span>
+				<span>inbrief</span>
+			</a>
+			<div class="story-content">
+				<h1 class="story-title"></h1>
+				<p class="story-body"></p>
+				<div class="story-actions">
+					<a class="original-link" target="_blank" rel="noopener noreferrer">
+						Read original story
+						<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M7 7h10v10"/></svg>
+					</a>
+					<button class="copy-link" type="button">
+						Copy direct link
+						<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.1.1l2-2a5 5 0 0 0-7.1-7.1l-1.1 1.1M14 11a5 5 0 0 0-7.1-.1l-2 2A5 5 0 0 0 12 20l1.1-1.1"/></svg>
+					</button>
+				</div>
+			</div>
+		</article>
+	</template>
+
+	<template id="card-template">
+		<a class="news-card">
+			<div class="card-media">
+				<div class="image-placeholder" aria-hidden="true"></div>
+				<img class="card-image" alt="">
+				<div class="card-publisher"></div>
+			</div>
+			<div class="card-content">
+				<p class="card-date"></p>
+				<h2 class="card-title"></h2>
+				<span class="card-action">Read brief <span aria-hidden="true">↗</span></span>
+			</div>
+		</a>
+	</template>
+
+	<script src="/assets/app.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+  <rect width="1200" height="630" fill="#09090b"/>
+  <circle cx="1020" cy="120" r="290" fill="#f4ff61" opacity=".13"/>
+  <circle cx="1060" cy="150" r="180" fill="#f4ff61" opacity=".12"/>
+  <rect x="84" y="86" width="92" height="92" rx="24" fill="#f4ff61"/>
+  <text x="105" y="149" font-family="Arial,sans-serif" font-size="38" font-weight="800" fill="#111">in</text>
+  <text x="84" y="305" font-family="Arial,sans-serif" font-size="86" font-weight="800" letter-spacing="-4" fill="#f8fafc">The news,</text>
+  <text x="84" y="395" font-family="Arial,sans-serif" font-size="86" font-weight="800" letter-spacing="-4" fill="#f8fafc">in brief.</text>
+  <text x="84" y="510" font-family="Arial,sans-serif" font-size="27" fill="#a1a1aa">INBRIEF</text>
+</svg>

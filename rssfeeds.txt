@@ -1,0 +1,16 @@
+https://www.thehindu.com/news/national/feeder/default.rss
+https://www.thehindu.com/news/international/feeder/default.rss
+https://www.hindustantimes.com/feeds/rss/latest/rssfeed.xml
+https://timesofindia.indiatimes.com/rssfeedstopstories.cms
+https://www.indiatoday.in/rss/1206578
+https://feeds.feedburner.com/ScrollinArticles.rss
+https://frontline.thehindu.com/cover-story/feeder/default.rss
+https://www.business-standard.com/rss/latest.rss
+https://www.thehindubusinessline.com/feeder/default.rss
+https://www.news18.com/commonfeeds/v1/eng/rss/text.xml
+https://www.timesnownews.com/feeds/gns-en-latest.xml
+https://news.abplive.com/home/feed
+https://www.indiatvnews.com/rssnews/topstory.xml
+https://prod-qt-images.s3.amazonaws.com/production/freepressjournal/feed.xml
+https://www.oneindia.com/rss/news-india-fb.xml
+
