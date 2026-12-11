@@ -1,0 +1,12 @@
+.git
+.github
+.venv
+__pycache__
+*.py[cod]
+*.db-journal
+*.db-shm
+*.db-wal
+Dockerfile
+docker-compose.yml
+README.md
+test*.py

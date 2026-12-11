@@ -1,0 +1,49 @@
+services:
+  web:
+    build:
+      context: .
+    image: inbrief:ubuntu-26
+    command:
+      - python
+      - webapp.py
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8000"
+      - --database
+      - /data/news.db
+    environment:
+      TZ: ${TZ:-Asia/Kolkata}
+    ports:
+      - "${INBRIEF_PORT:-8000}:8000"
+    volumes:
+      - ./news.db:/data/news.db
+    restart: unless-stopped
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/news?limit=1', timeout=5)"
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+  rss-scheduler:
+    build:
+      context: .
+    image: inbrief:ubuntu-26
+    command:
+      - python
+      - scheduler.py
+    environment:
+      TZ: ${TZ:-Asia/Kolkata}
+      SCHEDULE_HOURS: ${SCHEDULE_HOURS:-8,18}
+      OPENAI_BASE_URL: ${OPENAI_BASE_URL:-http://local.seekgpt.org/v1}
+      OPENAI_MODEL: ${OPENAI_MODEL:-gemma4-lite}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      RUN_FETCHER_ON_START: ${RUN_FETCHER_ON_START:-false}
+    volumes:
+      - ./news.db:/data/news.db
+    restart: unless-stopped

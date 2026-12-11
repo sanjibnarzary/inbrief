@@ -1,6 +1,7 @@
 """Serve the Inbrief story-view frontend from SQLite."""
 
 import argparse
+import io
 import json
 import mimetypes
 import re
@@ -10,6 +11,9 @@ from html import escape
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote, urljoin, urlsplit
+
+import requests
+from PIL import Image, ImageDraw, ImageFont, ImageOps
 
 
 ROOT = Path(__file__).resolve().parent
@@ -106,6 +110,152 @@ def read_image(database, article_id):
 	return row[0], row[1] or "application/octet-stream"
 
 
+def read_article_by_id(database, article_id):
+	connection = sqlite3.connect(f"{Path(database).resolve().as_uri()}?mode=ro", uri=True)
+	try:
+		connection.row_factory = sqlite3.Row
+		row = connection.execute(
+			f"{article_query(connection)} WHERE id = ?", (article_id,)
+		).fetchone()
+	finally:
+		connection.close()
+	return serialize_article(row) if row else None
+
+
+def font(size, bold=False):
+	names = [
+		("C:\\Windows\\Fonts\\arialbd.ttf" if bold else "C:\\Windows\\Fonts\\arial.ttf"),
+		(
+			"/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+			if bold
+			else "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
+		),
+	]
+	for name in names:
+		try:
+			return ImageFont.truetype(name, size)
+		except OSError:
+			continue
+	return ImageFont.load_default()
+
+
+def render_share_card(database, article):
+	width, height = 1080, 1350
+	canvas = Image.new("RGB", (width, height), "#131315")
+	image_height = 620
+	lead = None
+	try:
+		image_url = article.get("image_url")
+		if image_url and image_url.startswith("/"):
+			source = read_image(database, article["id"])
+			lead = Image.open(io.BytesIO(source[0])).convert("RGB") if source else None
+		elif image_url:
+			response = requests.get(image_url, timeout=20)
+			response.raise_for_status()
+			lead = Image.open(io.BytesIO(response.content)).convert("RGB")
+	except (requests.RequestException, OSError):
+		lead = None
+	if lead:
+		canvas.paste(ImageOps.fit(lead, (width, image_height)), (0, 0))
+	else:
+		draw = ImageDraw.Draw(canvas)
+		for y in range(image_height):
+			tone = 35 + int(20 * y / image_height)
+			draw.line((0, y, width, y), fill=(tone, tone, tone + 4))
+
+	draw = ImageDraw.Draw(canvas)
+	title_font = font(47, True)
+	body_font = font(25)
+	label_font = font(18, True)
+	publisher = (article.get("publisher_name") or "Latest news").upper()
+	publisher = publisher[:69] + "…" if len(publisher) > 70 else publisher
+	publisher_width = min(950, max(170, int(draw.textlength(publisher, font=label_font)) + 34))
+	draw.rounded_rectangle(
+		(54, image_height - 76, 54 + publisher_width, image_height - 32),
+		radius=12,
+		fill="#f4ff61",
+	)
+	draw.text((70, image_height - 69), publisher, font=label_font, fill="#111111")
+
+	brand_font = font(27, True)
+	icon_font = font(20, True)
+	brand_text_width = int(draw.textlength("inbrief", font=brand_font))
+	brand_width = 72 + brand_text_width
+	brand_left = width - brand_width - 52
+	brand_top = image_height - 31
+	draw.rounded_rectangle(
+		(brand_left, brand_top, brand_left + brand_width, brand_top + 62),
+		radius=18,
+		fill="#131315",
+		outline="#343438",
+		width=2,
+	)
+	draw.rounded_rectangle(
+		(brand_left + 10, brand_top + 10, brand_left + 52, brand_top + 52),
+		radius=10,
+		fill="#f4ff61",
+	)
+	draw.text(
+		(brand_left + 19, brand_top + 17),
+		"in",
+		font=icon_font,
+		fill="#111111",
+	)
+	draw.text(
+		(brand_left + 64, brand_top + 15),
+		"inbrief",
+		font=brand_font,
+		fill="#f8fafc",
+	)
+
+	def wrapped(text, selected_font, max_width):
+		lines = []
+		for paragraph in str(text).splitlines() or [str(text)]:
+			line = ""
+			for word in paragraph.split():
+				candidate = f"{line} {word}".strip()
+				if line and draw.textlength(candidate, font=selected_font) > max_width:
+					lines.append(line)
+					line = word
+				else:
+					line = candidate
+			if line:
+				lines.append(line)
+		return lines
+
+	y = image_height + 46
+	for line in wrapped(article["title"], title_font, 950)[:4]:
+		draw.text((64, y), line, font=title_font, fill="#f8fafc")
+		y += 55
+	y += 18
+	for line in wrapped(article["body"], body_font, 950)[:12]:
+		draw.text((64, y), line, font=body_font, fill="#c7c7ce")
+		y += 37
+	footer_brand_width = 72 + int(draw.textlength("inbrief", font=brand_font))
+	footer_left = (width - footer_brand_width) // 2
+	footer_top = height - 90
+	draw.rounded_rectangle(
+		(footer_left + 10, footer_top + 10, footer_left + 52, footer_top + 52),
+		radius=10,
+		fill="#f4ff61",
+	)
+	draw.text(
+		(footer_left + 19, footer_top + 17),
+		"in",
+		font=icon_font,
+		fill="#111111",
+	)
+	draw.text(
+		(footer_left + 64, footer_top + 15),
+		"inbrief",
+		font=brand_font,
+		fill="#f8fafc",
+	)
+	output = io.BytesIO()
+	canvas.save(output, format="PNG", optimize=True)
+	return output.getvalue()
+
+
 def article_document(html_content, article, origin):
 	title = article["title"] if article else "Inbrief — Latest news"
 	body = re.sub(r"\s+", " ", article["body"]).strip() if article else (
@@ -113,8 +263,11 @@ def article_document(html_content, article, origin):
 	)
 	description = body[:157].rstrip() + ("…" if len(body) > 157 else "")
 	page_url = urljoin(origin, article["direct_url"] if article else "/")
-	image_url = article.get("image_url") if article else None
-	image_url = urljoin(origin, image_url) if image_url else urljoin(origin, "/assets/share-image.svg")
+	image_url = (
+		urljoin(origin, f"/api/news/{article['id']}/share.png")
+		if article
+		else urljoin(origin, "/assets/share-image.svg")
+	)
 	metadata = (
 		f'<title>{escape(title)}</title>'
 		f'<meta name="description" content="{escape(description, quote=True)}">'
@@ -150,6 +303,8 @@ class NewsRequestHandler(BaseHTTPRequestHandler):
 			self.send_news()
 		elif path.startswith("/api/news/slug/"):
 			self.send_news_by_slug(path.removeprefix("/api/news/slug/"))
+		elif path.startswith("/api/news/") and path.endswith("/share.png"):
+			self.send_share_card(path)
 		elif path.startswith("/api/news/") and path.endswith("/image"):
 			self.send_image(path)
 		elif path == "/":
@@ -213,6 +368,29 @@ class NewsRequestHandler(BaseHTTPRequestHandler):
 		self.send_response(200)
 		self.send_header("Content-Type", content_type)
 		self.send_header("Cache-Control", "public, max-age=86400")
+		self.send_header("Content-Length", str(len(content)))
+		self.end_headers()
+		self.wfile.write(content)
+
+	def send_share_card(self, path):
+		try:
+			article_id = int(path.split("/")[3])
+		except (IndexError, ValueError):
+			self.send_error(404)
+			return
+		article = read_article_by_id(self.server.database, article_id)
+		if not article:
+			self.send_error(404)
+			return
+		try:
+			content = render_share_card(self.server.database, article)
+		except OSError:
+			self.send_error(503)
+			return
+		self.send_response(200)
+		self.send_header("Content-Type", "image/png")
+		self.send_header("Content-Disposition", f'inline; filename="inbrief-{article["slug"]}.png"')
+		self.send_header("Cache-Control", "public, max-age=3600")
 		self.send_header("Content-Length", str(len(content)))
 		self.end_headers()
 		self.wfile.write(content)

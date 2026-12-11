@@ -31,4 +31,27 @@ Run the local tests with `python -m unittest -v test_newsfetcher test_rssnewsfet
 
 ## Story view
 
-Run `python webapp.py` after fetching stories, then open `http://127.0.0.1:8000`. The homepage displays each news image and title in a responsive archive grouped by year, month, and day, with the newest content first. Clicking a card opens its direct `/news/title-slug` story. Story pages support vertical scrolling, touch swiping, wheel scrolling, navigation buttons, and the arrow/Page Up/Page Down keys. Every direct article URL server-renders its title, description, canonical URL, image, Open Graph tags, and Twitter card tags for link previews. Use `--database`, `--host`, and `--port` when needed.
+Run `python webapp.py` after fetching stories, then open `http://127.0.0.1:8000`. The homepage displays each news image and title in a responsive archive grouped by year, month, and day, with the newest content first. Clicking a card opens its direct `/news/title-slug` story. Story pages support vertical scrolling, touch swiping, wheel scrolling, navigation buttons, and the arrow/Page Up/Page Down keys. The bottom action row provides the publisher link, direct-link copy, and a Share button that sends or downloads a generated 1080×1350 branded story card. Every direct article URL server-renders its title, description, canonical URL, share-card image, Open Graph tags, and Twitter card tags for link previews. Use `--database`, `--host`, and `--port` when needed.
+
+## Docker
+
+Build the Ubuntu 26.04 image and start the web app plus RSS scheduler with one command:
+
+```sh
+docker compose up --build -d
+```
+
+Open `http://localhost:8000`. The Compose setup mounts the local `news.db`, so fetched articles persist across container restarts. The scheduler runs `rssnewsfetcher.py` at 08:00 and 18:00 every day in the `Asia/Kolkata` timezone.
+
+Set environment variables before starting Compose when needed:
+
+```sh
+TZ=Asia/Kolkata
+INBRIEF_PORT=8000
+OPENAI_BASE_URL=http://local.seekgpt.org/v1
+OPENAI_MODEL=gemma4-lite
+OPENAI_API_KEY=
+RUN_FETCHER_ON_START=false
+```
+
+`RUN_FETCHER_ON_START=true` performs an immediate fetch before waiting for the next scheduled time. Override `SCHEDULE_HOURS` to change the twice-daily local schedule. Stop everything with `docker compose down`.

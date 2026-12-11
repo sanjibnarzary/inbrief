@@ -1,10 +1,12 @@
 import json
+import io
 import os
 import sqlite3
 import tempfile
 import unittest
 
 import webapp
+from PIL import Image
 
 
 class WebAppTests(unittest.TestCase):
@@ -98,10 +100,22 @@ class WebAppTests(unittest.TestCase):
         )
         self.assertIn(
             '<meta property="og:image" '
-            'content="https://inbrief.example/api/news/1/image">',
+            'content="https://inbrief.example/api/news/1/share.png">',
             document,
         )
         self.assertIn('name="twitter:card" content="summary_large_image"', document)
+
+    def test_share_card_is_generated_as_png(self):
+        article = webapp.read_article_by_slug(
+            self.database, "rewritten-headline"
+        )
+
+        content = webapp.render_share_card(self.database, article)
+
+        self.assertTrue(content.startswith(b"\x89PNG\r\n\x1a\n"))
+        self.assertGreater(len(content), 1000)
+        image = Image.open(io.BytesIO(content))
+        self.assertEqual(image.size, (1080, 1350))
 
 
 if __name__ == "__main__":

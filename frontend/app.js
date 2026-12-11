@@ -169,6 +169,50 @@ function createStory(article) {
 			directLink.firstChild.textContent = "Copy direct link ";
 		}, 1800);
 	});
+	const shareCard = node.querySelector(".share-card-link");
+	shareCard.addEventListener("click", async () => {
+		const imageUrl = `/api/news/${article.id}/share.png`;
+		const pageUrl = new URL(article.direct_url, window.location.origin).href;
+		shareCard.disabled = true;
+		try {
+			const response = await fetch(imageUrl);
+			if (!response.ok) {
+				throw new Error("Could not create the share image");
+			}
+			const blob = await response.blob();
+			const file = new File([blob], `inbrief-${article.slug}.png`, {
+				type: "image/png",
+			});
+			if (navigator.share && (!navigator.canShare || navigator.canShare({ files: [file] }))) {
+				try {
+					await navigator.share({
+						title: article.title,
+						text: article.title,
+						url: pageUrl,
+						files: [file],
+					});
+					return;
+				} catch (error) {
+					if (error.name === "AbortError") {
+						return;
+					}
+				}
+			}
+			{
+				const download = document.createElement("a");
+				download.href = URL.createObjectURL(blob);
+				download.download = file.name;
+				download.click();
+				URL.revokeObjectURL(download.href);
+			}
+		} catch (error) {
+			if (error.name !== "AbortError") {
+				console.error(error);
+			}
+		} finally {
+			shareCard.disabled = false;
+		}
+	});
 
 	if (article.image_url) {
 		image.src = article.image_url;

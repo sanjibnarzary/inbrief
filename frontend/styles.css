@@ -441,7 +441,8 @@ body.article-view .app-header .brand {
 }
 
 .original-link,
-.copy-link {
+.copy-link,
+.share-card-link {
 	display: inline-flex;
 	align-items: center;
 	gap: 8px;
@@ -466,7 +467,8 @@ body.article-view .app-header .brand {
 }
 
 .story-actions .original-link,
-.story-actions .copy-link {
+.story-actions .copy-link,
+.story-actions .share-card-link {
 	align-self: auto;
 	margin-top: 0;
 	padding: 7px 10px;
@@ -475,14 +477,16 @@ body.article-view .app-header .brand {
 }
 
 .original-link:hover,
-.copy-link:hover {
+.copy-link:hover,
+.share-card-link:hover {
 	border-color: rgb(244 255 97 / 60%);
 	background: rgb(244 255 97 / 8%);
 	transform: translateY(-1px);
 }
 
 .original-link svg,
-.copy-link svg {
+.copy-link svg,
+.share-card-link svg {
 	width: 15px;
 	fill: none;
 	stroke: currentColor;
@@ -500,6 +504,19 @@ body.article-view .app-header .brand {
 
 .copy-link.is-copied {
 	color: var(--accent);
+}
+
+.share-card-link {
+	margin-top: 0;
+	border-color: rgb(244 255 97 / 28%);
+	background: rgb(244 255 97 / 8%);
+	color: var(--accent);
+	cursor: pointer;
+}
+
+.share-card-link:disabled {
+	opacity: 0.5;
+	cursor: wait;
 }
 
 .story-controls {
@@ -636,6 +653,15 @@ body.article-view .app-header .brand {
 		padding: 20px 26px 24px;
 	}
 
+	.story-content {
+		justify-content: flex-start;
+	}
+
+	.story-actions {
+		margin-top: auto;
+		padding-top: 12px;
+	}
+
 	body.article-view .story-title {
 		font-size: clamp(25px, 2.1vw, 30px);
 		line-height: 1.04;
@@ -761,11 +787,13 @@ body.article-view .app-header .brand {
 
 	.story-actions {
 		gap: 5px;
-		margin-top: 12px;
+		margin-top: auto;
+		padding-top: 10px;
 	}
 
 	.story-actions .original-link,
-	.story-actions .copy-link {
+	.story-actions .copy-link,
+	.story-actions .share-card-link {
 		padding: 6px 8px;
 		font-size: 10px;
 	}
