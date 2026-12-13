@@ -1,11 +1,10 @@
-"""Serve the Inbrief story-view frontend from SQLite."""
+"""Serve the Inbrief story-view frontend from Supabase."""
 
 import argparse
 import io
 import json
 import mimetypes
 import re
-import sqlite3
 import unicodedata
 from html import escape
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -14,6 +13,8 @@ from urllib.parse import unquote, urljoin, urlsplit
 
 import requests
 from PIL import Image, ImageDraw, ImageFont, ImageOps
+
+from supabase_db import SupabaseClient, SupabaseError
 
 
 ROOT = Path(__file__).resolve().parent
@@ -38,88 +39,43 @@ def serialize_article(row):
 		"original_title": row["original_title"],
 		"title": row["title"],
 		"body": row["body"],
-		"image_url": (
-			row["image_url"]
-			if row["image_url"]
-			else f"/api/news/{row['id']}/image" if row["image"] else None
-		),
-		"created_at": row["created_at"],
+		"image_url": row.get("image_url") or None,
+		"published_at": row.get("published_at"),
+		"category": row.get("category"),
+		"created_at": row.get("created_at"),
 	}
 
 
-def article_query(connection):
-	columns = {row[1] for row in connection.execute("PRAGMA table_info(articles)")}
-	image_expression = "image" if "image" in columns else "NULL"
-	image_type_expression = (
-		"image_content_type" if "image_content_type" in columns else "NULL"
-	)
-	return f"""SELECT id, source_url, publisher_name, original_title,
-					  title, body, image_url, {image_expression} AS image,
-					  {image_type_expression} AS image_content_type,
-					  created_at
-			   FROM articles"""
-
-
 def read_articles(database, limit=100, offset=0):
-	connection = sqlite3.connect(f"{Path(database).resolve().as_uri()}?mode=ro", uri=True)
-	try:
-		connection.row_factory = sqlite3.Row
-		rows = connection.execute(
-			f"""{article_query(connection)}
-			   ORDER BY datetime(created_at) DESC, id DESC
-			   LIMIT ? OFFSET ?""",
-			(limit, offset),
-		).fetchall()
-	finally:
-		connection.close()
+	rows = database.select(
+		columns="id,source_url,publisher_name,original_title,title,body,image_url,published_at,category,created_at",
+		order="published_at.desc.nullslast,created_at.desc,id.desc",
+		limit=limit,
+		offset=offset,
+	)
 	return [serialize_article(row) for row in rows]
 
 
 def read_article_by_slug(database, slug):
-	connection = sqlite3.connect(f"{Path(database).resolve().as_uri()}?mode=ro", uri=True)
-	try:
-		connection.row_factory = sqlite3.Row
-		rows = connection.execute(
-			f"{article_query(connection)} ORDER BY datetime(created_at) DESC, id DESC"
-		).fetchall()
-		row = next((row for row in rows if article_slug(row["title"]) == slug), None)
-	finally:
-		connection.close()
+	rows = database.select(
+		columns="id,source_url,publisher_name,original_title,title,body,image_url,published_at,category,created_at",
+		order="published_at.desc.nullslast,created_at.desc,id.desc",
+		limit=100,
+	)
+	row = next((row for row in rows if article_slug(row["title"]) == slug), None)
 	return serialize_article(row) if row else None
 
 
 def read_image(database, article_id):
-	connection = sqlite3.connect(f"{Path(database).resolve().as_uri()}?mode=ro", uri=True)
-	try:
-		columns = {
-			row[1] for row in connection.execute("PRAGMA table_info(articles)")
-		}
-		if "image" not in columns:
-			return None
-		image_type_expression = (
-			"image_content_type" if "image_content_type" in columns else "NULL"
-		)
-		row = connection.execute(
-			f"SELECT image, {image_type_expression} FROM articles WHERE id = ?",
-			(article_id,),
-		).fetchone()
-	finally:
-		connection.close()
-	if not row or not row[0]:
-		return None
-	return row[0], row[1] or "application/octet-stream"
+	return None
 
 
 def read_article_by_id(database, article_id):
-	connection = sqlite3.connect(f"{Path(database).resolve().as_uri()}?mode=ro", uri=True)
-	try:
-		connection.row_factory = sqlite3.Row
-		row = connection.execute(
-			f"{article_query(connection)} WHERE id = ?", (article_id,)
-		).fetchone()
-	finally:
-		connection.close()
-	return serialize_article(row) if row else None
+	rows = database.select(
+		columns="id,source_url,publisher_name,original_title,title,body,image_url,published_at,category,created_at",
+		filters={"id": f"eq.{article_id}", "limit": "1"},
+	)
+	return serialize_article(rows[0]) if rows else None
 
 
 def font(size, bold=False):
@@ -334,7 +290,7 @@ class NewsRequestHandler(BaseHTTPRequestHandler):
 			return
 		try:
 			articles = read_articles(self.server.database, limit, offset)
-		except sqlite3.Error as error:
+		except SupabaseError as error:
 			self.send_json({"error": f"Could not read database: {error}"}, 503)
 			return
 		self.send_json({"articles": articles})
@@ -342,7 +298,7 @@ class NewsRequestHandler(BaseHTTPRequestHandler):
 	def send_news_by_slug(self, slug):
 		try:
 			article = read_article_by_slug(self.server.database, slug)
-		except sqlite3.Error as error:
+		except SupabaseError as error:
 			self.send_json({"error": f"Could not read database: {error}"}, 503)
 			return
 		if not article:
@@ -358,7 +314,7 @@ class NewsRequestHandler(BaseHTTPRequestHandler):
 			return
 		try:
 			image = read_image(self.server.database, article_id)
-		except sqlite3.Error:
+		except SupabaseError:
 			self.send_error(503)
 			return
 		if not image:
@@ -445,13 +401,14 @@ class NewsRequestHandler(BaseHTTPRequestHandler):
 
 def main(argv=None):
 	parser = argparse.ArgumentParser(description=__doc__)
-	parser.add_argument("--database", default=str(ROOT / "news.db"), help="SQLite database path")
+	parser.add_argument("--database", help="Deprecated; Supabase is used instead")
 	parser.add_argument("--host", default="127.0.0.1", help="Interface to bind")
 	parser.add_argument("--port", type=int, default=8000, help="Port to bind")
 	args = parser.parse_args(argv)
-	database = Path(args.database).resolve()
-	if not database.is_file():
-		parser.error(f"database does not exist: {database}")
+	try:
+		database = SupabaseClient()
+	except SupabaseError as error:
+		parser.error(str(error))
 	server = ThreadingHTTPServer((args.host, args.port), NewsRequestHandler)
 	server.database = database
 	print(f"Inbrief is available at http://{args.host}:{args.port}", flush=True)

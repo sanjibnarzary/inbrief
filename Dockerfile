@@ -26,4 +26,4 @@ COPY . .
 
 EXPOSE 8000
 
-CMD ["python", "webapp.py", "--host", "0.0.0.0", "--port", "8000", "--database", "/data/news.db"]
+CMD ["python", "webapp.py", "--host", "0.0.0.0", "--port", "8000"]

@@ -1,7 +1,6 @@
 import io
 import json
 import os
-import sqlite3
 import tempfile
 import unittest
 from contextlib import redirect_stdout
@@ -61,6 +60,7 @@ class RssNewsFetcherTests(unittest.TestCase):
             "Original headline",
             "Full article",
             "https://news.example.com/photo.jpg",
+            "2026-12-13T08:30:00Z",
         )
         rewrite.return_value = ("Rewritten headline", " ".join(["word"] * 65))
         item = {"link": "https://news.example.com/article"}
@@ -77,12 +77,19 @@ class RssNewsFetcherTests(unittest.TestCase):
             )
 
         self.assertTrue(stored)
-        row = self.connection.execute(
-            """SELECT source_url, feed_url, publisher_name, original_title,
-                      title, body, image_url FROM articles"""
-        ).fetchone()
+        row = self.connection.select(filters={"source_url": "eq.https://news.example.com/article"})[0]
         self.assertEqual(
-            row,
+            (
+                row["source_url"],
+                row["feed_url"],
+                row["publisher_name"],
+                row["original_title"],
+                row["title"],
+                row["body"],
+                row["image_url"],
+                row["published_at"],
+                row["category"],
+            ),
             (
                 "https://news.example.com/article",
                 "https://feeds.example.com/news.xml",
@@ -91,6 +98,8 @@ class RssNewsFetcherTests(unittest.TestCase):
                 "Rewritten headline",
                 " ".join(["word"] * 65),
                 "https://news.example.com/photo.jpg",
+                "2026-12-13T08:30:00Z",
+                "Top Stories / Headlines",
             ),
         )
         self.assertEqual(rewrite.call_args.kwargs["max_words"], 70)

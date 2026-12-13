@@ -5,7 +5,6 @@ import json
 import logging
 import os
 import re
-import sqlite3
 from urllib.parse import parse_qsl, urlencode, urljoin, urlsplit, urlunsplit, urlparse
 
 import requests
@@ -13,12 +12,105 @@ from gnews import GNews
 from googlenewsdecoder import gnewsdecoder
 from newspaper import Article
 
+from supabase_db import SupabaseClient
+
 
 LOGGER = logging.getLogger(__name__)
 TOPICS = ("TOP", "WORLD", "NATION", "BUSINESS", "TECHNOLOGY", "ENTERTAINMENT", "SPORTS", "SCIENCE", "HEALTH")
 
 TRACKING_QUERY_PREFIXES = ("utm_",)
 TRACKING_QUERY_PARAMETERS = {"fbclid", "gclid", "msclkid", "mc_cid", "mc_eid", "ref", "ref_src"}
+
+CATEGORIES = (
+	"Breaking News", "Top Stories / Headlines", "National / India", "World / International",
+	"Politics", "Crime & Law", "Defense & Security", "Business", "Economy",
+	"Markets & Finance", "Startups & Entrepreneurship", "Real Estate", "Technology",
+	"Artificial Intelligence (AI)", "Science & Space", "Health & Wellness",
+	"Climate & Environment", "Weather", "Sports", "Entertainment", "Lifestyle",
+	"Travel & Tourism", "Food & Dining", "Arts & Culture", "Auto & Mobility",
+	"Opinion / Editorial", "Fact Check", "Explainers", "Education & Careers", "Viral & Trending",
+)
+
+CATEGORY_KEYWORDS = (
+	("Artificial Intelligence (AI)", ("artificial intelligence", "machine learning", "generative ai", "chatgpt", "openai", "llm")),
+	("Defense & Security", ("defense", "military", "army", "navy", "air force", "missile", "terror")),
+	("Crime & Law", ("crime", "police", "murder", "court", "judge", "arrest", "fraud")),
+	("Science & Space", ("science", "space", "nasa", "isro", "planet", "astronomy", "research")),
+	("Markets & Finance", ("stock", "share market", "sensex", "nifty", "market", "investor", "banking")),
+	("Startups & Entrepreneurship", ("startup", "entrepreneur", "funding", "unicorn", "venture capital")),
+	("Climate & Environment", ("climate", "environment", "pollution", "carbon", "renewable", "forest")),
+	("Health & Wellness", ("health", "hospital", "doctor", "medical", "wellness", "disease", "cancer")),
+	("Education & Careers", ("education", "school", "college", "university", "exam", "career", "job")),
+	("Travel & Tourism", ("travel", "tourism", "tourist", "airport", "airline", "hotel")),
+	("Food & Dining", ("food", "restaurant", "cuisine", "recipe", "dining")),
+	("Arts & Culture", ("art", "culture", "museum", "festival", "literature", "music")),
+	("Auto & Mobility", ("auto", "car", "vehicle", "ev", "electric vehicle", "mobility")),
+	("Entertainment", ("film", "movie", "cinema", "actor", "bollywood", "ott", "music")),
+	("Sports", ("sport", "cricket", "football", "tennis", "olympic", "match", "player")),
+	("Politics", ("politics", "election", "minister", "government", "parliament", "party")),
+	("World / International", ("international", "global", "world", "china", "usa", "ukraine")),
+	("National / India", ("india", "indian", "delhi", "mumbai", "state", "chief minister")),
+	("Business", ("business", "company", "industry", "trade", "corporate")),
+	("Economy", ("economy", "economic", "gdp", "inflation", "employment")),
+	("Real Estate", ("real estate", "housing", "property", "builder")),
+	("Technology", ("technology", "software", "cyber", "internet", "smartphone", "chip")),
+	("Weather", ("weather", "rain", "storm", "cyclone", "temperature", "forecast")),
+	("Opinion / Editorial", ("opinion", "editorial", "commentary")),
+	("Fact Check", ("fact check", "false claim", "misleading")),
+	("Explainers", ("explained", "explainer", "why and how", "what is")),
+	("Viral & Trending", ("viral", "trending", "went viral")),
+)
+
+
+def normalize_published_at(value):
+	import calendar
+	from datetime import datetime, timezone
+	from email.utils import parsedate_to_datetime
+	if not value:
+		return None
+	if isinstance(value, datetime):
+		parsed = value
+	elif isinstance(value, (tuple, list)):
+		try:
+			parsed = datetime.fromtimestamp(calendar.timegm(value[:9]), tz=timezone.utc)
+		except (TypeError, ValueError, OverflowError):
+			return None
+	elif isinstance(value, str):
+		text = value.strip()
+		if not text:
+			return None
+		try:
+			parsed = parsedate_to_datetime(text)
+		except (TypeError, ValueError, OverflowError):
+			try:
+				parsed = datetime.fromisoformat(text.replace("Z", "+00:00"))
+			except (TypeError, ValueError):
+				return None
+	else:
+		return None
+	if parsed.tzinfo is None:
+		parsed = parsed.replace(tzinfo=timezone.utc)
+	return parsed.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
+
+
+def classify_article(title="", body="", tags=None, topic=None):
+	parts = [title or "", body or "", " ".join(tags or []), topic or ""]
+	text = " ".join(parts).lower()
+	if any(word in text for word in ("breaking", "breaking news", "just in")):
+		return "Breaking News"
+	for category, keywords in CATEGORY_KEYWORDS:
+		if any(keyword in text for keyword in keywords):
+			return category
+	if topic:
+		topic_category = {
+			"TOP": "Top Stories / Headlines", "WORLD": "World / International",
+			"NATION": "National / India", "BUSINESS": "Business",
+			"TECHNOLOGY": "Technology", "ENTERTAINMENT": "Entertainment",
+			"SPORTS": "Sports", "SCIENCE": "Science & Space", "HEALTH": "Health & Wellness",
+		}.get(str(topic).upper())
+		if topic_category:
+			return topic_category
+	return "Top Stories / Headlines"
 
 
 def article_link_key(url):
@@ -44,44 +136,10 @@ def article_link_key(url):
 	))
 
 
-def open_database(path):
-	connection = sqlite3.connect(path)
-	connection.execute(
-		"""CREATE TABLE IF NOT EXISTS articles (
-			id INTEGER PRIMARY KEY,
-			source_url TEXT NOT NULL UNIQUE,
-			link_key TEXT,
-			feed_url TEXT,
-			publisher_name TEXT,
-			original_title TEXT,
-			title TEXT NOT NULL,
-			body TEXT NOT NULL,
-			image_url TEXT,
-			created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-		)"""
-	)
-	columns = {row[1] for row in connection.execute("PRAGMA table_info(articles)")}
-	for column, data_type in (
-		("link_key", "TEXT"),
-		("feed_url", "TEXT"),
-		("publisher_name", "TEXT"),
-		("original_title", "TEXT"),
-		("image_url", "TEXT"),
-	):
-		if column not in columns:
-			connection.execute(f"ALTER TABLE articles ADD COLUMN {column} {data_type}")
-			columns.add(column)
-	for row_id, source_url in connection.execute(
-		"SELECT id, source_url FROM articles WHERE link_key IS NULL OR link_key = ''"
-	).fetchall():
-		try:
-			key = article_link_key(source_url)
-		except ValueError:
-			key = source_url
-		connection.execute("UPDATE articles SET link_key = ? WHERE id = ?", (key, row_id))
-	connection.execute("CREATE INDEX IF NOT EXISTS articles_link_key_idx ON articles(link_key)")
-	connection.commit()
-	return connection
+def open_database(path=None):
+	if path == ":memory:":
+		return SupabaseClient(url="memory://")
+	return SupabaseClient()
 
 
 def resolve_url(url):
@@ -195,7 +253,7 @@ def limit_body_words(body, max_words):
 def process_article(item, connection, base_url, model, api_key, api_timeout=300):
 	url = resolve_url(item["url"])
 	LOGGER.info("Original URL: %s", url)
-	if connection.execute("SELECT 1 FROM articles WHERE source_url = ?", (url,)).fetchone():
+	if connection.select(columns="id", filters={"source_url": f"eq.{url}", "limit": "1"}):
 		return False
 	article = Article(url, request_timeout=30)
 	article.download()
@@ -210,14 +268,24 @@ def process_article(item, connection, base_url, model, api_key, api_timeout=300)
 		parsed_image = urlparse(image_url)
 		if parsed_image.scheme not in ("http", "https") or not parsed_image.hostname:
 			image_url = None
-	with connection:
-		cursor = connection.execute(
-			"""INSERT OR IGNORE INTO articles (
-				source_url, link_key, title, body, image_url
-			) VALUES (?, ?, ?, ?, ?)""",
-			(url, article_link_key(url), title, body, image_url),
-		)
-	return cursor.rowcount == 1
+	published_at = normalize_published_at(
+		item.get("published date") or item.get("published") or item.get("published_at")
+	)
+	try:
+		published_at = published_at or normalize_published_at(getattr(article, "publish_date", None))
+	except Exception:
+		pass
+	category = classify_article(title, body, topic=item.get("topic") or item.get("category"))
+	inserted = connection.insert({
+		"source_url": url,
+		"link_key": article_link_key(url),
+		"title": title,
+		"body": body,
+		"image_url": image_url,
+		"published_at": published_at,
+		"category": category,
+	})
+	return bool(inserted)
 
 
 def main(argv=None):
@@ -228,7 +296,7 @@ def main(argv=None):
 	parser.add_argument("--max-results", type=int, default=10, help="Maximum results per topic or query")
 	parser.add_argument("--topic", action="append", type=str.upper, choices=TOPICS, help="Google News category; repeat for multiple categories")
 	parser.add_argument("--query", action="append", help="Search term; repeat for multiple searches")
-	parser.add_argument("--database", default="news.db", help="SQLite database path")
+	parser.add_argument("--database", help="Deprecated; Supabase is used instead")
 	parser.add_argument("--base-url", default=os.getenv("OPENAI_BASE_URL", "http://local.seekgpt.org/v1"), help="OpenAI-compatible API base URL")
 	parser.add_argument("--model", default=os.getenv("OPENAI_MODEL", "gemma4-lite"), help="Model name, or set OPENAI_MODEL")
 	parser.add_argument("--api-timeout", type=float, default=300, help="API request timeout in seconds (default: 300)")
@@ -255,6 +323,7 @@ def main(argv=None):
 					items = news.get_news_by_topic(value)
 				for item in items:
 					try:
+						item.setdefault("topic", value)
 						process_article(item, connection, args.base_url, args.model, os.getenv("OPENAI_API_KEY"), args.api_timeout)
 					except Exception as error:
 						LOGGER.warning("Skipping article %s: %s", item.get("url"), error)

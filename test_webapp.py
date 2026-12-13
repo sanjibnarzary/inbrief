@@ -1,7 +1,6 @@
 import json
 import io
 import os
-import sqlite3
 import tempfile
 import unittest
 
@@ -11,50 +10,27 @@ from PIL import Image
 
 class WebAppTests(unittest.TestCase):
     def setUp(self):
-        directory = tempfile.TemporaryDirectory()
-        self.addCleanup(directory.cleanup)
-        self.database = os.path.join(directory.name, "news.db")
-        connection = sqlite3.connect(self.database)
-        try:
-            connection.execute(
-                """CREATE TABLE articles (
-                    id INTEGER PRIMARY KEY,
-                    source_url TEXT NOT NULL UNIQUE,
-                    publisher_name TEXT,
-                    original_title TEXT,
-                    title TEXT NOT NULL,
-                    body TEXT NOT NULL,
-                    image_url TEXT,
-                    image BLOB,
-                    image_content_type TEXT,
-                    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-                )"""
-            )
-            connection.execute(
-                """INSERT INTO articles (
-                    source_url, publisher_name, original_title, title, body,
-                    image, image_content_type
-                ) VALUES (?, ?, ?, ?, ?, ?, ?)""",
-                (
-                    "https://example.com/story",
-                    "Example News",
-                    "Original headline",
-                    "Rewritten headline",
-                    "Rewritten body",
-                    b"image-data",
-                    "image/jpeg",
-                ),
-            )
-            connection.commit()
-        finally:
-            connection.close()
+        from supabase_db import SupabaseClient
+        self.database = SupabaseClient(url="memory://")
+        self.database.insert({
+            "source_url": "https://example.com/story",
+            "publisher_name": "Example News",
+            "original_title": "Original headline",
+            "title": "Rewritten headline",
+            "body": "Rewritten body",
+            "image_url": None,
+            "published_at": "2026-12-13T08:30:00Z",
+            "category": "Technology",
+        })
 
-    def test_read_articles_uses_local_image_for_legacy_blob(self):
+    def test_read_articles_returns_supabase_article(self):
         articles = webapp.read_articles(self.database)
 
         self.assertEqual(len(articles), 1)
         self.assertEqual(articles[0]["publisher_name"], "Example News")
-        self.assertEqual(articles[0]["image_url"], "/api/news/1/image")
+        self.assertIsNone(articles[0]["image_url"])
+        self.assertEqual(articles[0]["published_at"], "2026-12-13T08:30:00Z")
+        self.assertEqual(articles[0]["category"], "Technology")
         self.assertEqual(articles[0]["direct_url"], "/news/rewritten-headline")
         self.assertNotIn("image", articles[0])
 
@@ -75,11 +51,8 @@ class WebAppTests(unittest.TestCase):
             "indias-economy-10-growth",
         )
 
-    def test_read_image_returns_blob_and_content_type(self):
-        image, content_type = webapp.read_image(self.database, 1)
-
-        self.assertEqual(image, b"image-data")
-        self.assertEqual(content_type, "image/jpeg")
+    def test_read_image_returns_none_without_legacy_blob(self):
+        self.assertIsNone(webapp.read_image(self.database, 1))
 
     def test_article_document_contains_share_metadata(self):
         article = webapp.read_article_by_slug(

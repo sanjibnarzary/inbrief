@@ -1,7 +1,6 @@
 import json
 import io
 import os
-import sqlite3
 import tempfile
 import unittest
 from unittest.mock import Mock, patch
@@ -11,6 +10,19 @@ import newsfetcher
 
 
 class NewsFetcherTests(unittest.TestCase):
+    def test_published_date_and_category_are_normalized(self):
+        self.assertEqual(
+            newsfetcher.normalize_published_at("Sun, 13 Dec 2026 08:30:00 GMT"),
+            "2026-12-13T08:30:00Z",
+        )
+        self.assertEqual(
+            newsfetcher.classify_article(
+                "Artificial intelligence company launches new model",
+                "Technology startup news",
+            ),
+            "Artificial Intelligence (AI)",
+        )
+
     def setUp(self):
         self.connection = newsfetcher.open_database(":memory:")
         self.addCleanup(self.connection.close)
@@ -46,26 +58,10 @@ class NewsFetcherTests(unittest.TestCase):
         self.assertIn("AI-generated title: Rewritten title", output.getvalue())
         self.assertIn("AI-generated body: " + " ".join(["word"] * 60), output.getvalue())
         self.assertFalse(newsfetcher.process_article(item, self.connection, "http://localhost/v1", "model", None))
-        row = self.connection.execute("SELECT source_url, title, body, image_url FROM articles").fetchone()
-        self.assertEqual(row, ("https://publisher.example/article", "Rewritten title", " ".join(["word"] * 60), "https://publisher.example/image.jpg"))
+        row = self.connection.select(filters={"source_url": "eq.https://publisher.example/article"})[0]
+        self.assertEqual((row["source_url"], row["title"], row["body"], row["image_url"]), ("https://publisher.example/article", "Rewritten title", " ".join(["word"] * 60), "https://publisher.example/image.jpg"))
         article_class.assert_called_once_with("https://publisher.example/article", request_timeout=30)
         rewrite.assert_called_once_with("Full article", "http://localhost/v1", "model", None, 300, "Original title")
-
-    def test_migrates_existing_database_without_removing_images(self):
-        with tempfile.TemporaryDirectory() as directory:
-            path = os.path.join(directory, "news.db")
-            old = sqlite3.connect(path)
-            try:
-                old.execute("CREATE TABLE articles (id INTEGER PRIMARY KEY, source_url TEXT UNIQUE, title TEXT, body TEXT, image BLOB, image_content_type TEXT)")
-                old.execute("INSERT INTO articles (source_url, title, body, image) VALUES (?, ?, ?, ?)", ("https://example.com", "Title", "Body", b"old image"))
-                old.commit()
-            finally:
-                old.close()
-            connection = newsfetcher.open_database(path)
-            try:
-                self.assertEqual(connection.execute("SELECT image, image_url FROM articles").fetchone(), (b"old image", None))
-            finally:
-                connection.close()
 
     @patch("newsfetcher.requests.post")
     def test_rewrite_rejects_extra_fields(self, post):
@@ -177,7 +173,8 @@ class NewsFetcherTests(unittest.TestCase):
         article_class.return_value.title = "Original title"
         article_class.return_value.top_image = ""
         newsfetcher.process_article({"url": "https://example.com/article"}, self.connection, "http://localhost/v1", "model", None)
-        self.assertIsNone(self.connection.execute("SELECT image_url FROM articles").fetchone()[0])
+        row = self.connection.select(filters={"source_url": "eq.https://example.com/article"})[0]
+        self.assertIsNone(row["image_url"])
 
 
 if __name__ == "__main__":

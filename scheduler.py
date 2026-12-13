@@ -36,12 +36,10 @@ def next_run(now, hours):
 	raise RuntimeError("Could not determine next fetch time")
 
 
-def fetch_news(database, feeds_file):
+def fetch_news(feeds_file):
 	command = [
 		sys.executable,
 		str(ROOT / "rssnewsfetcher.py"),
-		"--database",
-		str(database),
 		"--feeds-file",
 		str(feeds_file),
 	]
@@ -66,7 +64,6 @@ def main(argv=None):
 		default=os.getenv("SCHEDULE_HOURS", "8,18"),
 		help="Comma-separated local hours, e.g. 8,18",
 	)
-	parser.add_argument("--database", default="/data/news.db")
 	parser.add_argument("--feeds-file", default=str(ROOT / "rssfeeds.txt"))
 	parser.add_argument(
 		"--run-on-start",
@@ -85,7 +82,7 @@ def main(argv=None):
 		format="%(asctime)s %(levelname)s: %(message)s",
 	)
 	if args.run_on_start:
-		fetch_news(args.database, args.feeds_file)
+		fetch_news(args.feeds_file)
 	while True:
 		now = datetime.now(timezone)
 		run_at = next_run(now, hours)
@@ -95,7 +92,7 @@ def main(argv=None):
 			args.timezone,
 		)
 		time.sleep(max((run_at - now).total_seconds(), 0))
-		fetch_news(args.database, args.feeds_file)
+		fetch_news(args.feeds_file)
 
 
 if __name__ == "__main__":

@@ -12,7 +12,14 @@ import feedparser
 import requests
 from newspaper import Article
 
-from newsfetcher import article_link_key, open_database, resolve_url, rewrite_article
+from newsfetcher import (
+	article_link_key,
+	classify_article,
+	normalize_published_at,
+	open_database,
+	resolve_url,
+	rewrite_article,
+)
 
 
 LOGGER = logging.getLogger(__name__)
@@ -133,21 +140,26 @@ def extract_article(original_link, item):
 		raise ValueError("No article title found")
 	if not text:
 		raise ValueError("No article text extracted")
-	return title, text, normalize_image_url(article.top_image, original_link)
+	published_at = normalize_published_at(
+		item.get("published") or item.get("updated") or item.get("published_parsed") or item.get("updated_parsed")
+	)
+	published_at = published_at or normalize_published_at(getattr(article, "publish_date", None))
+	return title, text, normalize_image_url(article.top_image, original_link), published_at
 
 
 def process_feed_item(item, connection, feed_url, publisher, base_url, model, api_key, api_timeout=300):
 	original_link = resolve_url(item_link(item))
 	link_key = article_link_key(original_link)
-	if connection.execute(
-		"SELECT 1 FROM articles WHERE link_key = ? OR source_url = ?",
-		(link_key, original_link),
-	).fetchone():
+	duplicate = connection.select(
+		columns="id",
+		filters={"or": f'(link_key.eq."{link_key}",source_url.eq."{original_link}")', "limit": "1"},
+	)
+	if duplicate:
 		LOGGER.info("Skipping already fetched link: %s", original_link)
 		return False
 	LOGGER.info("Publisher: %s | Original link: %s", publisher, original_link)
 
-	original_title, article_text, article_image = extract_article(original_link, item)
+	original_title, article_text, article_image, published_at = extract_article(original_link, item)
 	image_url = article_image or image_from_item(item, original_link)
 	title, body = rewrite_article(
 		article_text,
@@ -168,24 +180,21 @@ def process_feed_item(item, connection, feed_url, publisher, base_url, model, ap
 		f"\nAI-generated body: {body}\n",
 		flush=True,
 	)
-	with connection:
-		cursor = connection.execute(
-			"""INSERT OR IGNORE INTO articles (
-				source_url, link_key, feed_url, publisher_name, original_title,
-				title, body, image_url
-			) VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
-			(
-				original_link,
-				link_key,
-				feed_url,
-				publisher,
-				original_title,
-				title,
-				body,
-				image_url,
-			),
-		)
-	return cursor.rowcount == 1
+	tags = [tag.get("term") for tag in (item.get("tags") or []) if isinstance(tag, dict) and tag.get("term")]
+	category = classify_article(title, body, tags=tags)
+	inserted = connection.insert({
+		"source_url": original_link,
+		"link_key": link_key,
+		"feed_url": feed_url,
+		"publisher_name": publisher,
+		"original_title": original_title,
+		"title": title,
+		"body": body,
+		"image_url": image_url,
+		"published_at": published_at,
+		"category": category,
+	})
+	return bool(inserted)
 
 
 def main(argv=None):
@@ -196,7 +205,7 @@ def main(argv=None):
 		help="Text file containing one RSS feed URL per line",
 	)
 	parser.add_argument("--max-results", type=int, default=10, help="Maximum articles per feed")
-	parser.add_argument("--database", default="news.db", help="SQLite database path")
+	parser.add_argument("--database", help="Deprecated; Supabase is used instead")
 	parser.add_argument("--feed-timeout", type=float, default=30, help="RSS request timeout in seconds")
 	parser.add_argument(
 		"--base-url",
