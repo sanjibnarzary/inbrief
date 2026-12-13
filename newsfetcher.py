@@ -164,7 +164,7 @@ def rewrite_article(content, base_url, model, api_key, timeout=300, original_tit
 	length_requirement = "at least 60 words"
 	target_requirement = ""
 	if max_words is not None:
-		length_requirement = f"between 60 and {max_words} words"
+		length_requirement = f"between 40 and {max_words} words"
 		target_words = min(65, max_words)
 		target_requirement = f" Aim for exactly {target_words} words."
 	messages = [
@@ -202,7 +202,7 @@ def rewrite_article(content, base_url, model, api_key, timeout=300, original_tit
 					rewritten_body = limit_body_words(rewritten_body, max_words)
 					word_count = len(rewritten_body.split())
 				best_result = (result["title"].strip(), rewritten_body)
-				if word_count >= 60 and (max_words is None or word_count <= max_words):
+				if word_count >= 40 and (max_words is None or word_count <= max_words):
 					return best_result
 		except (ValueError, KeyError, IndexError, TypeError):
 			pass
