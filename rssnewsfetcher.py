@@ -1,10 +1,16 @@
-"""Fetch, rewrite, and store news articles from an RSS feed list."""
+"""Fetch RSS articles with a 3-5 second pause and per-site cooldowns.
+
+Add cooldown domains with --rate-limited-host or RSS_RATE_LIMITED_HOSTS
+(comma-separated). The Telegraph is always included.
+"""
 
 import argparse
 import html
 import logging
 import os
+import random
 import re
+import time
 from pathlib import Path
 from urllib.parse import urljoin, urlparse
 
@@ -25,6 +31,7 @@ from newsfetcher import (
 LOGGER = logging.getLogger(__name__)
 DEFAULT_FEEDS_FILE = Path(__file__).with_name("rssfeeds.txt")
 IMAGE_TYPES = ("image/jpeg", "image/png", "image/gif", "image/webp")
+DEFAULT_RATE_LIMITED_HOSTS = ("telegraph.co.uk",)
 
 
 def read_feed_urls(path):
@@ -208,6 +215,13 @@ def main(argv=None):
 	parser.add_argument("--database", help="Deprecated; Supabase is used instead")
 	parser.add_argument("--feed-timeout", type=float, default=30, help="RSS request timeout in seconds")
 	parser.add_argument(
+		"--rate-limited-host",
+		action="append",
+		default=[host.strip() for host in os.getenv("RSS_RATE_LIMITED_HOSTS", "").split(",") if host.strip()],
+		metavar="DOMAIN",
+		help="Add a domain to the 10-20 second article cooldown (repeatable; telegraph.co.uk is always included; also set RSS_RATE_LIMITED_HOSTS)",
+	)
+	parser.add_argument(
 		"--base-url",
 		default=os.getenv("OPENAI_BASE_URL", "http://local.seekgpt.org/v1"),
 		help="OpenAI-compatible API base URL",
@@ -231,31 +245,70 @@ def main(argv=None):
 	for value, name in ((args.feed_timeout, "--feed-timeout"), (args.api_timeout, "--api-timeout")):
 		if not 0 < value < float("inf"):
 			parser.error(f"{name} must be a positive finite number")
+	rate_limited_hosts = set(DEFAULT_RATE_LIMITED_HOSTS)
+	for domain in args.rate_limited_host:
+		domain = domain.lower().rstrip(".")
+		if not re.fullmatch(r"[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?", domain) or ".." in domain:
+			parser.error("--rate-limited-host must be a domain name")
+		rate_limited_hosts.add(domain)
 
 	logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
 	feed_urls = read_feed_urls(args.feeds_file)
 	connection = open_database(args.database)
+	attempted_article = False
 	try:
+		pending = []
 		for feed_url in feed_urls:
 			try:
 				feed = fetch_feed(feed_url, args.feed_timeout)
 				publisher = publisher_name(feed, feed_url)
 				for item in feed.entries[:args.max_results]:
 					try:
-						process_feed_item(
-							item,
-							connection,
-							feed_url,
-							publisher,
-							args.base_url,
-							args.model,
-							os.getenv("OPENAI_API_KEY"),
-							args.api_timeout,
-						)
-					except Exception as error:
-						LOGGER.warning("Skipping article %s: %s", item.get("link"), error)
+						hostname = (urlparse(item.get("link") or "").hostname or "").lower().rstrip(".")
+					except (AttributeError, ValueError):
+						hostname = ""
+					host = max(
+						(domain for domain in rate_limited_hosts
+						 if hostname == domain or hostname.endswith("." + domain)),
+						key=len,
+						default=None,
+					)
+					pending.append((item, feed_url, publisher, host))
 			except Exception as error:
 				LOGGER.warning("Could not fetch RSS feed %s: %s", feed_url, error)
+
+		ready_at = {}
+		while pending:
+			if attempted_article:
+				time.sleep(random.uniform(3, 5))
+			now = time.monotonic()
+			ready = [
+				index for index, (_, _, _, host) in enumerate(pending)
+				if host is None or ready_at.get(host, 0) <= now
+			]
+			if ready:
+				ready_index = min(ready, key=lambda index: pending[index][3] is None)
+			else:
+				ready_index = min(range(len(pending)), key=lambda index: ready_at[pending[index][3]])
+				time.sleep(max(0, ready_at[pending[ready_index][3]] - now))
+			item, feed_url, publisher, host = pending.pop(ready_index)
+			attempted_article = True
+			try:
+				process_feed_item(
+					item,
+					connection,
+					feed_url,
+					publisher,
+					args.base_url,
+					args.model,
+					os.getenv("OPENAI_API_KEY"),
+					args.api_timeout,
+				)
+			except Exception as error:
+				LOGGER.warning("Skipping article %s: %s", item.get("link"), error)
+			finally:
+				if host is not None:
+					ready_at[host] = time.monotonic() + random.uniform(10, 20)
 	finally:
 		connection.close()
 

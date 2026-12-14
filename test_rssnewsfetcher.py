@@ -14,6 +14,89 @@ class RssNewsFetcherTests(unittest.TestCase):
         self.connection = rssnewsfetcher.open_database(":memory:")
         self.addCleanup(self.connection.close)
 
+    @patch("rssnewsfetcher.time.sleep")
+    @patch("rssnewsfetcher.random.uniform", return_value=4)
+    @patch("rssnewsfetcher.process_feed_item")
+    @patch("rssnewsfetcher.fetch_feed")
+    @patch("rssnewsfetcher.read_feed_urls")
+    def test_waits_between_attempts_across_feeds_even_after_failure(
+        self, read_feeds, fetch_feed, process, uniform, sleep
+    ):
+        read_feeds.return_value = ["https://second.example/feed", "https://first.example/feed"]
+        first = Mock()
+        first.feed = {"title": "First"}
+        first.entries = [{"link": "https://first.example/1"}, {"link": "https://first.example/2"}]
+        second = Mock()
+        second.feed = {"title": "Second"}
+        second.entries = [{"link": "https://second.example/1"}]
+        fetch_feed.side_effect = [second, first]
+        events = []
+
+        def attempt(*args):
+            events.append("attempt")
+            if len(events) == 1:
+                raise ValueError("failed")
+            return False
+
+        process.side_effect = attempt
+        sleep.side_effect = lambda delay: events.append(("sleep", delay))
+
+        with self.assertLogs("rssnewsfetcher", level="WARNING"):
+            rssnewsfetcher.main(["--database", ":memory:"])
+
+        self.assertEqual(events, ["attempt", ("sleep", 4), "attempt", ("sleep", 4), "attempt"])
+        self.assertEqual(uniform.call_args_list, [unittest.mock.call(3, 5)] * 2)
+
+    @patch.dict("os.environ", {"RSS_RATE_LIMITED_HOSTS": "limited.example"})
+    @patch("rssnewsfetcher.time.monotonic")
+    @patch("rssnewsfetcher.time.sleep")
+    @patch("rssnewsfetcher.random.uniform")
+    @patch("rssnewsfetcher.process_feed_item")
+    @patch("rssnewsfetcher.fetch_feed")
+    @patch("rssnewsfetcher.read_feed_urls")
+    def test_interleaves_articles_during_configured_site_cooldowns(
+        self, read_feeds, fetch_feed, process, uniform, sleep, monotonic
+    ):
+        read_feeds.return_value = ["https://second.example/feed", "https://first.example/feed"]
+        first = Mock()
+        first.feed = {"title": "First"}
+        first.entries = [
+            {"link": "https://www.telegraph.co.uk/1"},
+            {"link": "https://www.telegraph.co.uk/2"},
+            {"link": "https://sub.limited.example/1"},
+            {"link": "https://limited.example/2"},
+        ]
+        second = Mock()
+        second.feed = {"title": "Second"}
+        second.entries = [{"link": "https://other.example/1"}]
+        fetch_feed.side_effect = [second, first]
+        clock = [0]
+        attempts = []
+        monotonic.side_effect = lambda: clock[0]
+        sleep.side_effect = lambda delay: clock.__setitem__(0, clock[0] + delay)
+        uniform.side_effect = lambda low, high: low
+
+        def attempt(item, *args):
+            attempts.append((item["link"], clock[0]))
+            if item["link"].endswith("telegraph.co.uk/1"):
+                raise ValueError("failed")
+            return True
+
+        process.side_effect = attempt
+        with self.assertLogs("rssnewsfetcher", level="WARNING"):
+            rssnewsfetcher.main(["--database", ":memory:"])
+
+        self.assertEqual(
+            attempts,
+            [
+                ("https://www.telegraph.co.uk/1", 0),
+                ("https://sub.limited.example/1", 3),
+                ("https://other.example/1", 6),
+                ("https://www.telegraph.co.uk/2", 10),
+                ("https://limited.example/2", 13),
+            ],
+        )
+
     def test_read_feed_urls_skips_blank_lines_and_comments(self):
         with tempfile.TemporaryDirectory() as directory:
             path = os.path.join(directory, "feeds.txt")

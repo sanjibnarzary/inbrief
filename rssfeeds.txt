@@ -1,3 +1,4 @@
+https://techcrunch.com/feed/
 https://www.thehindu.com/news/national/feeder/default.rss
 https://www.thehindu.com/news/international/feeder/default.rss
 https://www.hindustantimes.com/feeds/rss/latest/rssfeed.xml
@@ -13,4 +14,5 @@ https://news.abplive.com/home/feed
 https://www.indiatvnews.com/rssnews/topstory.xml
 https://prod-qt-images.s3.amazonaws.com/production/freepressjournal/feed.xml
 https://www.oneindia.com/rss/news-india-fb.xml
+https://www.telegraph.co.uk/rss.xml
 
