@@ -61,8 +61,8 @@ def main(argv=None):
 	)
 	parser.add_argument(
 		"--hours",
-		default=os.getenv("SCHEDULE_HOURS", "8,18"),
-		help="Comma-separated local hours, e.g. 8,18",
+		default=os.getenv("SCHEDULE_HOURS", "0,6,12,18"),
+		help="Comma-separated local hours, e.g. 0,6,12,18",
 	)
 	parser.add_argument("--feeds-file", default=str(ROOT / "rssfeeds.txt"))
 	parser.add_argument(

@@ -41,7 +41,7 @@ Build the Ubuntu 26.04 image and start the web app plus RSS scheduler with one c
 docker compose up --build -d
 ```
 
-Open `http://localhost:8000`. The Compose setup reads Supabase configuration from `.env`; it does not mount a local SQLite database. The scheduler runs `rssnewsfetcher.py` at 08:00 and 18:00 every day in the `Asia/Kolkata` timezone.
+Open `http://localhost:8000`. The Compose setup reads Supabase configuration from `.env`; it does not mount a local SQLite database. The scheduler runs `rssnewsfetcher.py` at 00:00 (12 AM), 06:00 (6 AM), 12:00 (12 PM), and 18:00 (6 PM) every day in the `Asia/Kolkata` timezone.
 
 Set environment variables before starting Compose when needed:
 
@@ -54,4 +54,4 @@ OPENAI_API_KEY=
 RUN_FETCHER_ON_START=false
 ```
 
-`RUN_FETCHER_ON_START=true` performs an immediate fetch before waiting for the next scheduled time. Override `SCHEDULE_HOURS` to change the twice-daily local schedule. Stop everything with `docker compose down`.
+`RUN_FETCHER_ON_START=true` performs an immediate fetch before waiting for the next scheduled time. Override `SCHEDULE_HOURS` to change the four-times-daily local schedule (default `0,6,12,18`). Stop everything with `docker compose down`.

@@ -43,7 +43,7 @@ services:
       SUPABASE_PUBLISHABLE_KEY: ${SUPABASE_PUBLISHABLE_KEY:-}
       SUPABASE_SECRET_KEY: ${SUPABASE_SECRET_KEY:-}
       SUPABASE_JWKS_URL: ${SUPABASE_JWKS_URL:-https://supabase.narzary.com/auth/v1/.well-known/jwks.json}
-      SCHEDULE_HOURS: ${SCHEDULE_HOURS:-8,18}
+      SCHEDULE_HOURS: ${SCHEDULE_HOURS:-0,6,12,18}
       RSS_RATE_LIMITED_HOSTS: ${RSS_RATE_LIMITED_HOSTS:-}
       OPENAI_BASE_URL: ${OPENAI_BASE_URL:-http://local.seekgpt.org/v1}
       OPENAI_MODEL: ${OPENAI_MODEL:-gemma4-lite}
