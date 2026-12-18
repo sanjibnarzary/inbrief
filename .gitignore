@@ -3,3 +3,5 @@
 __pycache__/
 *.py[cod]
 news.db
+__pycache__/newsfetcher.cpython-314.pyc
+__pycache__/newsfetcher.cpython-314.pyc
