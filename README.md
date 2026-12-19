@@ -60,7 +60,9 @@ RUN_FETCHER_ON_START=false
 
 Apply `supabase_schema.sql` to create `public.inbrief_translated`. The dedicated `translation-worker` service compares `inbrief_articles` with `inbrief_translated` and translates only missing article/language pairs. It translates the title and body separately using [translate.py](/Users/sn/projects/narzary-apps/web-apps/inbrief/translate.py), waits at least five seconds between Bhashini API calls, and uses longer backoff for HTTP 429/5xx responses. Set `TRANSLATION_INTERVAL_SECONDS` to a value greater than or equal to 5 to control API-call spacing. Set `TRANSLATION_POLL_INTERVAL_SECONDS` to control how often the worker checks for newly published articles; the default is 5 seconds, so articles added at 00:00, 06:00, 12:00, or 18:00 are detected immediately after publication.
 
-Each request uses a randomly selected browser profile and browser-like headers. The request timeout defaults to 60 seconds and can be changed with `BHASHINI_REQUEST_TIMEOUT_SECONDS` (minimum 30 seconds). To distribute requests across authorized proxy endpoints, set `BHASHINI_HTTP_PROXIES` to a comma-separated proxy URL list, for example `http://proxy1.example:8080,http://proxy2.example:8080`. Do not configure proxies unless their provider authorizes the traffic.
+A local Squid forwarding proxy is available as `bhashini-squid` for Docker Compose and is exposed only on host `127.0.0.1:8080`. Its image is sourced from the public GitHub Container Registry: `ghcr.io/mpreu/squid:5.9`. Start it with `docker compose up -d bhashini-squid`, and test it with `curl --proxy http://127.0.0.1:8080 -I https://anuvaad.bhashini.gov.in`. The container uses the host/network egress address; it does not create random public IP addresses.
+
+Each request rotates an internally consistent browser profile and browser-like headers. The request timeout defaults to 60 seconds and can be changed with `BHASHINI_REQUEST_TIMEOUT_SECONDS` (minimum 30 seconds). To distribute requests across authorized proxy endpoints, set `BHASHINI_HTTP_PROXIES` to an authorized proxy URL. Do not configure proxies unless their provider authorizes the traffic.
 
 Run locally with:
 

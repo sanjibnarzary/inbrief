@@ -59,7 +59,7 @@ BROWSER_PROFILES = (
 
 
 def random_browser_headers():
-    """Build a browser-like header set with a consistent profile for each request."""
+    """Return one internally consistent browser profile for a Bhashini request."""
     profile = random.choice(BROWSER_PROFILES)
     return {
         "Priority": "u=1, i",
@@ -74,19 +74,19 @@ def random_browser_headers():
     }
 
 
-def random_proxy():
-    """Return a randomly selected optional proxy URL."""
+def configured_proxy():
+    """Randomly choose an authorized proxy URL configured by the operator."""
     configured = os.getenv("BHASHINI_HTTP_PROXIES") or os.getenv("BHASHINI_PROXIES") or ""
     proxies = [item.strip() for item in configured.split(",") if item.strip()]
     return random.choice(proxies) if proxies else None
 
 
 def make_bhashini_request(url, headers, data, timeout=60):
-    """Make a POST request with rotated browser headers and an optional proxy."""
+    """Make a POST request with rotated browser headers and an authorized proxy."""
     try:
         request_headers = random_browser_headers()
         request_headers.update(headers)
-        proxy = random_proxy()
+        proxy = configured_proxy()
         kwargs = {
             "headers": request_headers,
             "json": data,
