@@ -1,12 +1,4 @@
 services:
-  squid-proxy:
-    image: ubuntu/squid:7.7-26.10_edge
-    volumes:
-      - ./squid.conf:/etc/squid/squid.conf:ro
-    ports:
-      - "127.0.0.1:8080:3128"
-    restart: unless-stopped
-
   web:
     build:
       context: .
@@ -60,8 +52,6 @@ services:
     restart: unless-stopped
 
   translation-worker:
-    depends_on:
-      - squid-proxy
     build:
       context: .
     image: inbrief:ubuntu-26
@@ -75,7 +65,7 @@ services:
       SUPABASE_SECRET_KEY: ${SUPABASE_SECRET_KEY:-}
       BHASHINI_INFERENCE_URL: ${BHASHINI_INFERENCE_URL:-https://anuvaad.bhashini.gov.in/v1/pipeline}
       BHASHINI_INFERENCE_API_KEY: ${BHASHINI_INFERENCE_API_KEY:-}
-      BHASHINI_HTTP_PROXIES: ${BHASHINI_HTTP_PROXIES:-http://squid-proxy:3128}
+      BHASHINI_HTTP_PROXIES: ${BHASHINI_HTTP_PROXIES:-}
       BHASHINI_REQUEST_TIMEOUT_SECONDS: ${BHASHINI_REQUEST_TIMEOUT_SECONDS:-60}
       TRANSLATION_INTERVAL_SECONDS: ${TRANSLATION_INTERVAL_SECONDS:-5}
       TRANSLATION_POLL_INTERVAL_SECONDS: ${TRANSLATION_POLL_INTERVAL_SECONDS:-5}
