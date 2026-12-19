@@ -1,6 +1,8 @@
 import unittest
 from unittest.mock import patch
 
+import requests
+
 from supabase_db import ARTICLES_TABLE, TRANSLATED_TABLE, SupabaseClient, SupabaseError
 from translate import make_bhashini_request, random_browser_headers, random_proxy
 from translate_worker import find_next_translation, retry_translation, run
@@ -76,6 +78,15 @@ class TranslationWorkerTests(unittest.TestCase):
 
         self.assertEqual(result["status"], 502)
         self.assertIn("Connection reset by peer", result["detail"])
+
+    @patch("translate.requests.post")
+    def test_read_timeout_is_reported_as_gateway_timeout(self, post_mock):
+        post_mock.side_effect = requests.exceptions.ReadTimeout("Read timed out")
+
+        result = make_bhashini_request("https://example.com", {}, {})
+
+        self.assertEqual(result["status"], 504)
+        self.assertIn("Read timed out", result["detail"])
 
     def test_browser_headers_include_required_request_metadata(self):
         headers = random_browser_headers()

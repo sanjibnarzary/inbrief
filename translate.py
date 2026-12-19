@@ -81,7 +81,7 @@ def random_proxy():
     return random.choice(proxies) if proxies else None
 
 
-def make_bhashini_request(url, headers, data, timeout=30):
+def make_bhashini_request(url, headers, data, timeout=60):
     """Make a POST request with rotated browser headers and an optional proxy."""
     try:
         request_headers = random_browser_headers()
@@ -99,7 +99,12 @@ def make_bhashini_request(url, headers, data, timeout=30):
         return response.json()
     except (requests.exceptions.RequestException, OSError) as exc:
         response = getattr(exc, "response", None)
-        status = response.status_code if response is not None else 502
+        if response is not None:
+            status = response.status_code
+        elif isinstance(exc, requests.exceptions.Timeout):
+            status = 504
+        else:
+            status = 502
         detail = response.text.strip()[:500] if response is not None else str(exc)
         return {"error": str(exc), "status": status, "detail": detail}
 
@@ -127,7 +132,13 @@ def translate(text, target_language="hi", source_language="en"):
         "inputData": {"input": [{"source": text}], "audio": []},
     }
 
-    result = make_bhashini_request(URL, headers, data)
+    try:
+        timeout = float(os.getenv("BHASHINI_REQUEST_TIMEOUT_SECONDS", "60"))
+    except (TypeError, ValueError):
+        timeout = 60.0
+    timeout = max(timeout, 30.0)
+
+    result = make_bhashini_request(URL, headers, data, timeout=timeout)
     if "error" in result:
         return None, result
 
