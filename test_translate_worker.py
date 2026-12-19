@@ -2,7 +2,8 @@ import unittest
 from unittest.mock import patch
 
 from supabase_db import ARTICLES_TABLE, TRANSLATED_TABLE, SupabaseClient
-from translate_worker import find_next_translation, run
+from translate import make_bhashini_request
+from translate_worker import find_next_translation, retry_translation, run
 
 
 class TranslationWorkerTests(unittest.TestCase):
@@ -66,6 +67,30 @@ class TranslationWorkerTests(unittest.TestCase):
         self.assertEqual(rows[0]["language_code"], "as")
         self.assertEqual(rows[0]["title"], "Translated headline")
         self.assertEqual(rows[0]["body"], "Translated article body")
+
+    @patch("translate.requests.post")
+    def test_connection_reset_is_reported_as_retryable_error(self, post_mock):
+        post_mock.side_effect = ConnectionResetError(104, "Connection reset by peer")
+
+        result = make_bhashini_request("https://example.com", {}, {})
+
+        self.assertEqual(result["status"], 502)
+        self.assertIn("Connection reset by peer", result["detail"])
+
+    @patch("translate_worker.time.sleep")
+    @patch("translate_worker.translate")
+    def test_connection_reset_uses_long_retry_backoff(self, translate_mock, sleep_mock):
+        translate_mock.return_value = (
+            None,
+            {"status": 502, "detail": "Connection reset by peer", "error": "reset"},
+        )
+
+        translated, error = retry_translation("text", "hi", 5.0)
+
+        self.assertIsNone(translated)
+        self.assertEqual(error["status"], 502)
+        self.assertEqual(sleep_mock.call_count, 2)
+        sleep_mock.assert_called_with(60)
 
 
 if __name__ == "__main__":

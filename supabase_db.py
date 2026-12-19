@@ -93,12 +93,15 @@ class SupabaseClient:
             params["limit"] = str(limit)
         if offset:
             params["offset"] = str(offset)
-        response = requests.get(
-            f"{self.url}/rest/v1/{ARTICLES_TABLE}",
-            headers=self._headers(),
-            params=params,
-            timeout=self.timeout,
-        )
+        try:
+            response = requests.get(
+                f"{self.url}/rest/v1/{ARTICLES_TABLE}",
+                headers=self._headers(),
+                params=params,
+                timeout=self.timeout,
+            )
+        except (requests.RequestException, OSError) as error:
+            raise SupabaseError(f"Connection error: {error}") from error
         return self._response(response)
 
     def insert(self, row):
@@ -114,12 +117,15 @@ class SupabaseClient:
             return [dict(stored)]
         headers = self._headers(write=True)
         headers["Prefer"] = "resolution=merge-duplicates,return=representation"
-        response = requests.post(
-            f"{self.url}/rest/v1/{ARTICLES_TABLE}",
-            headers=headers,
-            json=row,
-            timeout=self.timeout,
-        )
+        try:
+            response = requests.post(
+                f"{self.url}/rest/v1/{ARTICLES_TABLE}",
+                headers=headers,
+                json=row,
+                timeout=self.timeout,
+            )
+        except (requests.RequestException, OSError) as error:
+            raise SupabaseError(f"Connection error: {error}") from error
         return self._response(response)
 
     def select_table(self, table, columns="*", filters=None, order=None, limit=None, offset=None):
@@ -145,12 +151,15 @@ class SupabaseClient:
             params["limit"] = str(limit)
         if offset:
             params["offset"] = str(offset)
-        response = requests.get(
-            f"{self.url}/rest/v1/{table}",
-            headers=self._headers(),
-            params=params,
-            timeout=self.timeout,
-        )
+        try:
+            response = requests.get(
+                f"{self.url}/rest/v1/{table}",
+                headers=self._headers(),
+                params=params,
+                timeout=self.timeout,
+            )
+        except (requests.RequestException, OSError) as error:
+            raise SupabaseError(f"Connection error: {error}") from error
         return self._response(response)
 
     def upsert_table(self, table, row, on_conflict="id"):
@@ -173,13 +182,16 @@ class SupabaseClient:
 
         headers = self._headers(write=True)
         headers["Prefer"] = "resolution=merge-duplicates,return=representation"
-        response = requests.post(
-            f"{self.url}/rest/v1/{table}",
-            headers=headers,
-            params={"on_conflict": on_conflict},
-            json=row,
-            timeout=self.timeout,
-        )
+        try:
+            response = requests.post(
+                f"{self.url}/rest/v1/{table}",
+                headers=self._headers(write=True),
+                params={"on_conflict": on_conflict},
+                json=row,
+                timeout=self.timeout,
+            )
+        except (requests.RequestException, OSError) as error:
+            raise SupabaseError(f"Connection error: {error}") from error
         return self._response(response)
 
     def close(self):

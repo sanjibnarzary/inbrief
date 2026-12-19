@@ -41,10 +41,10 @@ def make_bhashini_request(url, headers, data, timeout=30):
         response = requests.post(url, headers=headers, json=data, timeout=timeout)
         response.raise_for_status()
         return response.json()
-    except requests.exceptions.RequestException as exc:
-        response = exc.response
-        status = response.status_code if response is not None else None
-        detail = response.text.strip()[:500] if response is not None else ""
+    except (requests.exceptions.RequestException, OSError) as exc:
+        response = getattr(exc, "response", None)
+        status = response.status_code if response is not None else 502
+        detail = response.text.strip()[:500] if response is not None else str(exc)
         return {"error": str(exc), "status": status, "detail": detail}
 
 
