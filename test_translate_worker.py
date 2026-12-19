@@ -2,7 +2,7 @@ import unittest
 from unittest.mock import patch
 
 from supabase_db import ARTICLES_TABLE, TRANSLATED_TABLE, SupabaseClient, SupabaseError
-from translate import make_bhashini_request
+from translate import make_bhashini_request, random_browser_headers, random_proxy
 from translate_worker import find_next_translation, retry_translation, run
 
 
@@ -76,6 +76,24 @@ class TranslationWorkerTests(unittest.TestCase):
 
         self.assertEqual(result["status"], 502)
         self.assertIn("Connection reset by peer", result["detail"])
+
+    def test_browser_headers_include_required_request_metadata(self):
+        headers = random_browser_headers()
+
+        self.assertEqual(headers["Priority"], "u=1, i")
+        self.assertEqual(
+            headers["Referer"],
+            "https://anuvaad.bhashini.gov.in/text-to-text-translation",
+        )
+        self.assertEqual(headers["sec-fetch-dest"], "empty")
+        self.assertEqual(headers["sec-fetch-mode"], "cors")
+        self.assertEqual(headers["sec-fetch-site"], "same-origin")
+
+    @patch.dict("os.environ", {"BHASHINI_HTTP_PROXIES": "http://one:8080, http://two:8080"})
+    def test_proxy_selection_accepts_comma_separated_pool(self):
+        selected = random_proxy()
+
+        self.assertIn(selected, {"http://one:8080", "http://two:8080"})
 
     @patch("translate_worker.time.sleep")
     @patch("translate_worker.translate")

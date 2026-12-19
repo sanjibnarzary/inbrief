@@ -1,5 +1,6 @@
 import argparse
 import os
+import random
 
 import requests
 
@@ -35,10 +36,65 @@ LANGUAGES = {
     "ur": "Urdu",
 }
 
+BROWSER_PROFILES = (
+    {
+        "sec-ch-ua": '"Not;A=Brand";v="8", "Chromium";v="150", "Google Chrome";v="150"',
+        "sec-ch-ua-mobile": "?1",
+        "sec-ch-ua-platform": '"Android"',
+        "user-agent": "Mozilla/5.0 (Linux; Android 16; Pixel 10) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Mobile Safari/537.36",
+    },
+    {
+        "sec-ch-ua": '"Not_A Brand";v="99", "Chromium";v="150", "Google Chrome";v="150"',
+        "sec-ch-ua-mobile": "?0",
+        "sec-ch-ua-platform": '"Windows"',
+        "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36",
+    },
+    {
+        "sec-ch-ua": '"Not_A Brand";v="99", "Chromium";v="150", "Google Chrome";v="150"',
+        "sec-ch-ua-mobile": "?0",
+        "sec-ch-ua-platform": '"macOS"',
+        "user-agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36",
+    },
+)
+
+
+def random_browser_headers():
+    """Build a browser-like header set with a consistent profile for each request."""
+    profile = random.choice(BROWSER_PROFILES)
+    return {
+        "Priority": "u=1, i",
+        "Referer": "https://anuvaad.bhashini.gov.in/text-to-text-translation",
+        "sec-ch-ua": profile["sec-ch-ua"],
+        "sec-ch-ua-mobile": profile["sec-ch-ua-mobile"],
+        "sec-ch-ua-platform": profile["sec-ch-ua-platform"],
+        "sec-fetch-dest": "empty",
+        "sec-fetch-mode": "cors",
+        "sec-fetch-site": "same-origin",
+        "User-Agent": profile["user-agent"],
+    }
+
+
+def random_proxy():
+    """Return a randomly selected optional proxy URL."""
+    configured = os.getenv("BHASHINI_HTTP_PROXIES") or os.getenv("BHASHINI_PROXIES") or ""
+    proxies = [item.strip() for item in configured.split(",") if item.strip()]
+    return random.choice(proxies) if proxies else None
+
+
 def make_bhashini_request(url, headers, data, timeout=30):
-    """Make a POST request to the Bhashini inference API."""
+    """Make a POST request with rotated browser headers and an optional proxy."""
     try:
-        response = requests.post(url, headers=headers, json=data, timeout=timeout)
+        request_headers = random_browser_headers()
+        request_headers.update(headers)
+        proxy = random_proxy()
+        kwargs = {
+            "headers": request_headers,
+            "json": data,
+            "timeout": timeout,
+        }
+        if proxy:
+            kwargs["proxies"] = {"http": proxy, "https": proxy}
+        response = requests.post(url, **kwargs)
         response.raise_for_status()
         return response.json()
     except (requests.exceptions.RequestException, OSError) as exc:
