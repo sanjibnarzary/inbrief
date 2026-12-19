@@ -1,6 +1,6 @@
 services:
   bhashini-squid:
-    image: ghcr.io/ymmt2005/squid:latest
+    image: ghcr.io/ymmt2005/squid@sha256:d671e81599e0fd8a8005edbb6b28abb9633bef0584cdb81e932f2c14e300e840
     volumes:
       - ./squid.conf:/etc/squid/squid.conf:ro
     ports:
