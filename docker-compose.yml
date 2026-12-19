@@ -50,3 +50,21 @@ services:
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       RUN_FETCHER_ON_START: ${RUN_FETCHER_ON_START:-false}
     restart: unless-stopped
+
+  translation-worker:
+    build:
+      context: .
+    image: inbrief:ubuntu-26
+    command:
+      - python
+      - translate_worker.py
+    environment:
+      TZ: ${TZ:-Asia/Kolkata}
+      SUPABASE_URL: ${SUPABASE_URL:-https://supabase.narzary.com}
+      SUPABASE_PUBLISHABLE_KEY: ${SUPABASE_PUBLISHABLE_KEY:-}
+      SUPABASE_SECRET_KEY: ${SUPABASE_SECRET_KEY:-}
+      BHASHINI_INFERENCE_URL: ${BHASHINI_INFERENCE_URL:-https://anuvaad.bhashini.gov.in/v1/pipeline}
+      BHASHINI_INFERENCE_API_KEY: ${BHASHINI_INFERENCE_API_KEY:-}
+      TRANSLATION_INTERVAL_SECONDS: ${TRANSLATION_INTERVAL_SECONDS:-5}
+      TRANSLATION_POLL_INTERVAL_SECONDS: ${TRANSLATION_POLL_INTERVAL_SECONDS:-5}
+    restart: unless-stopped

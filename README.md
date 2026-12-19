@@ -55,3 +55,19 @@ RUN_FETCHER_ON_START=false
 ```
 
 `RUN_FETCHER_ON_START=true` performs an immediate fetch before waiting for the next scheduled time. Override `SCHEDULE_HOURS` to change the four-times-daily local schedule (default `0,6,12,18`). Stop everything with `docker compose down`.
+
+## Background translations
+
+Apply `supabase_schema.sql` to create `public.inbrief_translated`. The dedicated `translation-worker` service compares `inbrief_articles` with `inbrief_translated` and translates only missing article/language pairs. It translates the title and body separately using [translate.py](/Users/sn/projects/narzary-apps/web-apps/inbrief/translate.py), waits at least five seconds between Bhashini API calls, and uses longer backoff for HTTP 429/5xx responses. Set `TRANSLATION_INTERVAL_SECONDS` to a value greater than or equal to 5 to control API-call spacing. Set `TRANSLATION_POLL_INTERVAL_SECONDS` to control how often the worker checks for newly published articles; the default is 5 seconds, so articles added at 00:00, 06:00, 12:00, or 18:00 are detected immediately after publication.
+
+Run locally with:
+
+```sh
+python translate_worker.py
+```
+
+Run one missing pair for validation with:
+
+```sh
+python translate_worker.py --once
+```
