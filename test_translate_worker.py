@@ -4,7 +4,7 @@ from unittest.mock import patch
 import requests
 
 from supabase_db import ARTICLES_TABLE, TRANSLATED_TABLE, SupabaseClient, SupabaseError
-from translate import configured_proxy, make_bhashini_request, random_browser_headers
+from translate import configured_proxy, make_bhashini_request, random_browser_headers, translate as bhashini_translate
 from translate_worker import find_next_translation, retry_translation, run
 
 
@@ -87,6 +87,20 @@ class TranslationWorkerTests(unittest.TestCase):
 
         self.assertEqual(result["status"], 504)
         self.assertIn("Read timed out", result["detail"])
+
+    @patch("translate.make_bhashini_request")
+    def test_bhashini_request_disables_connection_reuse(self, request_mock):
+        request_mock.return_value = {"pipelineResponse": [{"output": [{"target": "Test"}]}]}
+
+        bhashini_translate("Test", target_language="hi")
+
+        headers = request_mock.call_args.args[1]
+        self.assertEqual(headers["Connection"], "close")
+
+    def test_supabase_headers_disable_connection_reuse(self):
+        database = SupabaseClient(url="https://example.com", secret_key="test-secret")
+
+        self.assertEqual(database._headers(write=True)["Connection"], "close")
 
     def test_random_browser_headers_include_request_metadata(self):
         headers = random_browser_headers()

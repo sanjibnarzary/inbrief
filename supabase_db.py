@@ -42,6 +42,7 @@ class SupabaseClient:
             "apikey": key,
             "Authorization": f"Bearer {key}",
             "Accept": "application/json",
+            "Connection": "close",
         }
         return headers
 

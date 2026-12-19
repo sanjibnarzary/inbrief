@@ -130,7 +130,7 @@ def make_bhashini_request(url, headers, data, timeout=60):
 def translate(text, target_language="hi", source_language="en"):
     """Translate text with Bhashini and return the target text or an error object."""
     api_key = os.getenv("BHASHINI_INFERENCE_API_KEY")
-    headers = {"Content-Type": "application/json"}
+    headers = {"Content-Type": "application/json", "Connection": "close"}
     if api_key:
         headers["Authorization"] = api_key
 
