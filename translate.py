@@ -106,7 +106,11 @@ def make_bhashini_request(url, headers, data, timeout=60):
                 pass
 
         try:
-            response = requests.post(url, **kwargs)
+            response = requests.post(
+                url,
+                proxies={"http": None, "https": None},
+                **kwargs,
+            )
             response.raise_for_status()
             return response.json()
         except (requests.exceptions.RequestException, OSError) as exc:
