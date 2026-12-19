@@ -62,7 +62,7 @@ Apply `supabase_schema.sql` to create `public.inbrief_translated`. The dedicated
 
 A local Squid forwarding proxy is available as `bhashini-squid` for Docker Compose and is exposed only on host `127.0.0.1:8080`. Its image is sourced from the public GitHub Container Registry: `ghcr.io/ymmt2005/squid@sha256:d671e81599e0fd8a8005edbb6b28abb9633bef0584cdb81e932f2c14e300e840`. Start it with `docker compose up -d bhashini-squid`, and test it with `curl --proxy http://127.0.0.1:8080 -I https://anuvaad.bhashini.gov.in`. The container uses the host/network egress address; it does not create random public IP addresses.
 
-Each request rotates an internally consistent browser profile and browser-like headers. The request timeout defaults to 60 seconds and can be changed with `BHASHINI_REQUEST_TIMEOUT_SECONDS` (minimum 30 seconds). To distribute requests across authorized proxy endpoints, set `BHASHINI_HTTP_PROXIES` to an authorized proxy URL. Do not configure proxies unless their provider authorizes the traffic.
+Each request rotates an internally consistent browser profile and browser-like headers. The request timeout defaults to 60 seconds and can be changed with `BHASHINI_REQUEST_TIMEOUT_SECONDS` (minimum 30 seconds).  To distribute requests across authorized proxy endpoints, set `BHASHINI_HTTP_PROXIES` to an authorized proxy URL. Do not configure proxies unless their provider authorizes the traffic.
 
 Run locally with:
 

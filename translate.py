@@ -92,11 +92,25 @@ def make_bhashini_request(url, headers, data, timeout=60):
             "json": data,
             "timeout": timeout,
         }
+
         if proxy:
-            kwargs["proxies"] = {"http": proxy, "https": proxy}
-        response = requests.post(url, **kwargs)
-        response.raise_for_status()
-        return response.json()
+            try:
+                proxy_response = requests.post(
+                    url,
+                    proxies={"http": proxy, "https": proxy},
+                    **kwargs,
+                )
+                proxy_response.raise_for_status()
+                return proxy_response.json()
+            except (requests.exceptions.RequestException, OSError):
+                pass
+
+        try:
+            response = requests.post(url, **kwargs)
+            response.raise_for_status()
+            return response.json()
+        except (requests.exceptions.RequestException, OSError) as exc:
+            raise exc
     except (requests.exceptions.RequestException, OSError) as exc:
         response = getattr(exc, "response", None)
         if response is not None:
