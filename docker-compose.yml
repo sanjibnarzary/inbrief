@@ -1,6 +1,6 @@
 services:
   squid-proxy:
-    image: ubuntu/squid:latest
+    image: ubuntu/squid:7.7-26.10_edge
     volumes:
       - ./squid.conf:/etc/squid/squid.conf:ro
     ports:
