@@ -1,10 +1,13 @@
 services:
   bhashini-squid:
-    image: ghcr.io/mpreu/squid:5.9
+    image: ghcr.io/ymmt2005/squid:latest
     volumes:
       - ./squid.conf:/etc/squid/squid.conf:ro
     ports:
       - "127.0.0.1:8080:3128"
+    read_only: true
+    tmpfs:
+      - /var/spool/squid
     restart: unless-stopped
 
   web:
