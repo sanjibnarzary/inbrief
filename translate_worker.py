@@ -3,6 +3,7 @@
 import argparse
 import logging
 import os
+import random
 import signal
 import time
 
@@ -156,7 +157,13 @@ def run(database, interval=5.0, poll_interval=5.0, once=False):
             time.sleep(interval)
         except (SupabaseError, OSError) as error:
             LOGGER.error("Translation worker error: %s", error)
-            time.sleep(max(interval, 30.0))
+            is_connection_error = isinstance(error, SupabaseError) and "Connection error:" in str(error)
+            if is_connection_error:
+                retry_delay = random.randint(60, 120)
+            else:
+                retry_delay = max(interval, 30.0)
+            LOGGER.info("Retrying translation worker in %s seconds", retry_delay)
+            time.sleep(retry_delay)
 
 
 def main(argv=None):

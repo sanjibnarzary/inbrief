@@ -1,7 +1,7 @@
 import unittest
 from unittest.mock import patch
 
-from supabase_db import ARTICLES_TABLE, TRANSLATED_TABLE, SupabaseClient
+from supabase_db import ARTICLES_TABLE, TRANSLATED_TABLE, SupabaseClient, SupabaseError
 from translate import make_bhashini_request
 from translate_worker import find_next_translation, retry_translation, run
 
@@ -91,6 +91,28 @@ class TranslationWorkerTests(unittest.TestCase):
         self.assertEqual(error["status"], 502)
         self.assertEqual(sleep_mock.call_count, 2)
         sleep_mock.assert_called_with(60)
+
+    @patch("translate_worker.random.randint", return_value=90)
+    @patch("translate_worker.time.sleep")
+    @patch("translate_worker.find_next_translation")
+    def test_connection_error_waits_randomly(
+        self,
+        find_next_mock,
+        sleep_mock,
+        randint_mock,
+    ):
+        find_next_mock.side_effect = [
+            SupabaseError(
+                "Connection error: ('Connection aborted.', "
+                "ConnectionResetError(104, 'Connection reset by peer'))"
+            ),
+            None,
+        ]
+
+        run(self.database, interval=5.0, poll_interval=5.0, once=True)
+
+        randint_mock.assert_called_once_with(60, 120)
+        self.assertIn(90, [call.args[0] for call in sleep_mock.call_args_list])
 
 
 if __name__ == "__main__":
