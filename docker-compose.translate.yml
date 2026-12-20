@@ -4,7 +4,7 @@ services:
     volumes:
       - ./squid.conf:/etc/squid/squid.conf:ro
     ports:
-      - "127.0.0.1:8080:3128"
+      - "127.0.0.1:8090:3128"
     read_only: true
     tmpfs:
       - /var/spool/squid
