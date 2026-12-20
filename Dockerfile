@@ -1,6 +1,7 @@
 FROM ubuntu:26.04
 
 ENV DEBIAN_FRONTEND=noninteractive \
+	OPENSSL_CONF=/etc/ssl/openssl-inbrief.cnf \
 	PYTHONUNBUFFERED=1 \
 	PIP_DISABLE_PIP_VERSION_CHECK=1 \
 	VIRTUAL_ENV=/opt/venv \
@@ -22,6 +23,8 @@ WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
+COPY openssl-inbrief.cnf /etc/ssl/openssl-inbrief.cnf
+COPY network_config.py /app/network_config.py
 COPY . .
 
 EXPOSE 8000

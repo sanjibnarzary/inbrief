@@ -4,6 +4,8 @@ import random
 
 import requests
 
+import network_config
+
 
 URL = os.getenv(
     "BHASHINI_INFERENCE_URL",

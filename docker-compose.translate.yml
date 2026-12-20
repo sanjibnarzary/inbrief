@@ -8,6 +8,9 @@ services:
     read_only: true
     tmpfs:
       - /var/spool/squid
+    sysctls:
+      net.ipv6.conf.all.disable_ipv6: "1"
+      net.ipv6.conf.default.disable_ipv6: "1"
     restart: unless-stopped
 
   translation-worker:
@@ -17,7 +20,11 @@ services:
     command:
       - python
       - translate_worker.py
+    sysctls:
+      net.ipv6.conf.all.disable_ipv6: "1"
+      net.ipv6.conf.default.disable_ipv6: "1"
     environment:
+      OPENSSL_CONF: /etc/ssl/openssl-inbrief.cnf
       TZ: ${TZ:-Asia/Kolkata}
       SUPABASE_URL: ${SUPABASE_URL:-https://supabase.narzary.com}
       SUPABASE_PUBLISHABLE_KEY: ${SUPABASE_PUBLISHABLE_KEY:-}

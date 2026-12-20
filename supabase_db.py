@@ -4,6 +4,8 @@ import os
 
 import requests
 
+import network_config
+
 
 ARTICLES_TABLE = "inbrief_articles"
 TRANSLATED_TABLE = "inbrief_translated"

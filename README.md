@@ -69,6 +69,8 @@ docker compose -f docker-compose.translate.yml up -d --build
 
 Squid is available to the translation worker as `http://bhashini-squid:3128` and exposed locally on `127.0.0.1:8080`. Override `BHASHINI_HTTP_PROXIES` only when using an authorized external proxy pool.
 
+The translation container disables IPv6 through Docker sysctls and forces Python/urllib3 DNS resolution to IPv4. It also uses [openssl-inbrief.cnf](/Users/sn/projects/narzary-apps/web-apps/inbrief/openssl-inbrief.cnf), which restricts TLS groups to classical X25519/P-256/P-384/P-521 curves and enables `IgnoreUnexpectedEOF`.
+
 Each request rotates an internally consistent browser profile and browser-like headers. The request timeout defaults to 60 seconds and can be changed with `BHASHINI_REQUEST_TIMEOUT_SECONDS` (minimum 30 seconds).  To distribute requests across authorized proxy endpoints, set `BHASHINI_HTTP_PROXIES` to an authorized proxy URL. Do not configure proxies unless their provider authorizes the traffic.
 
 Run locally with:
