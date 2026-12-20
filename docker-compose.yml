@@ -1,15 +1,4 @@
 services:
-  bhashini-squid:
-    image: ghcr.io/ymmt2005/squid@sha256:d671e81599e0fd8a8005edbb6b28abb9633bef0584cdb81e932f2c14e300e840
-    volumes:
-      - ./squid.conf:/etc/squid/squid.conf:ro
-    ports:
-      - "127.0.0.1:8080:3128"
-    read_only: true
-    tmpfs:
-      - /var/spool/squid
-    restart: unless-stopped
-
   web:
     build:
       context: .
@@ -60,25 +49,4 @@ services:
       OPENAI_MODEL: ${OPENAI_MODEL:-gemma4-lite}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       RUN_FETCHER_ON_START: ${RUN_FETCHER_ON_START:-false}
-    restart: unless-stopped
-
-  translation-worker:
-    network_mode: host
-    build:
-      context: .
-    image: inbrief:ubuntu-26
-    command:
-      - python
-      - translate_worker.py
-    environment:
-      TZ: ${TZ:-Asia/Kolkata}
-      SUPABASE_URL: ${SUPABASE_URL:-https://supabase.narzary.com}
-      SUPABASE_PUBLISHABLE_KEY: ${SUPABASE_PUBLISHABLE_KEY:-}
-      SUPABASE_SECRET_KEY: ${SUPABASE_SECRET_KEY:-}
-      BHASHINI_INFERENCE_URL: ${BHASHINI_INFERENCE_URL:-https://anuvaad.bhashini.gov.in/v1/pipeline}
-      BHASHINI_INFERENCE_API_KEY: ${BHASHINI_INFERENCE_API_KEY:-}
-      BHASHINI_HTTP_PROXIES: ${BHASHINI_HTTP_PROXIES:-}
-      BHASHINI_REQUEST_TIMEOUT_SECONDS: ${BHASHINI_REQUEST_TIMEOUT_SECONDS:-60}
-      TRANSLATION_INTERVAL_SECONDS: ${TRANSLATION_INTERVAL_SECONDS:-5}
-      TRANSLATION_POLL_INTERVAL_SECONDS: ${TRANSLATION_POLL_INTERVAL_SECONDS:-5}
     restart: unless-stopped

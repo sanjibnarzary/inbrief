@@ -1,0 +1,34 @@
+services:
+  bhashini-squid:
+    image: ghcr.io/ymmt2005/squid@sha256:d671e81599e0fd8a8005edbb6b28abb9633bef0584cdb81e932f2c14e300e840
+    volumes:
+      - ./squid.conf:/etc/squid/squid.conf:ro
+    ports:
+      - "127.0.0.1:8080:3128"
+    read_only: true
+    tmpfs:
+      - /var/spool/squid
+    restart: unless-stopped
+
+  translation-worker:
+    build:
+      context: .
+    image: inbrief-translation:ubuntu-26
+    command:
+      - python
+      - translate_worker.py
+    environment:
+      TZ: ${TZ:-Asia/Kolkata}
+      SUPABASE_URL: ${SUPABASE_URL:-https://supabase.narzary.com}
+      SUPABASE_PUBLISHABLE_KEY: ${SUPABASE_PUBLISHABLE_KEY:-}
+      SUPABASE_SECRET_KEY: ${SUPABASE_SECRET_KEY:-}
+      SUPABASE_JWKS_URL: ${SUPABASE_JWKS_URL:-https://supabase.narzary.com/auth/v1/.well-known/jwks.json}
+      BHASHINI_INFERENCE_URL: ${BHASHINI_INFERENCE_URL:-https://anuvaad.bhashini.gov.in/v1/pipeline}
+      BHASHINI_INFERENCE_API_KEY: ${BHASHINI_INFERENCE_API_KEY:-}
+      BHASHINI_HTTP_PROXIES: ${BHASHINI_HTTP_PROXIES:-http://bhashini-squid:3128}
+      BHASHINI_REQUEST_TIMEOUT_SECONDS: ${BHASHINI_REQUEST_TIMEOUT_SECONDS:-60}
+      TRANSLATION_INTERVAL_SECONDS: ${TRANSLATION_INTERVAL_SECONDS:-5}
+      TRANSLATION_POLL_INTERVAL_SECONDS: ${TRANSLATION_POLL_INTERVAL_SECONDS:-5}
+    depends_on:
+      - bhashini-squid
+    restart: unless-stopped
