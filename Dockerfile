@@ -18,12 +18,13 @@ RUN apt-get update \
 	&& apt-get clean \
 	&& rm -rf /var/lib/apt/lists/*
 
+COPY openssl-inbrief.cnf /etc/ssl/openssl-inbrief.cnf
+
 WORKDIR /app
 
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-COPY openssl-inbrief.cnf /etc/ssl/openssl-inbrief.cnf
 COPY network_config.py /app/network_config.py
 COPY . .
 
